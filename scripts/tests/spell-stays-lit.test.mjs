@@ -28,5 +28,5 @@ test('the button still goes dark when tapped again or after 5 seconds with no ca
 test('the guide and What is new say so', () => {
   const guide = fs.readFileSync(path.join(root, 'www/how-to-play.html'), 'utf8');
   assert.ok(guide.includes('The Spell button stays lit after a fireball'));
-  assert.ok(game.includes("{ v: '0.6.107', title: 'Keep casting fireballs'"));
+  assert.match(game, /\{ v: '0\.6\.107', [^\n]*title: 'Keep casting fireballs'/);   // SPEC-161 added date, kind and themes
 });

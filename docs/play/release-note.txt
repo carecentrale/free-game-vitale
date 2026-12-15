@@ -1,3 +1,2 @@
-Roads are more natural: straight across open land, round lakes, and sometimes through a mountain in a tunnel with lamps.
-No monster ever goes into a tunnel. On the map, a dashed road is a tunnel.
-The roads in every world are new: land you have changed is kept as it is.
+What is new on the website is now grouped by week, month and theme, with a picture for each big update and a search box that finds changes as you type.
+In Settings, What has changed shows the last 10 versions and a button to see every change on the website.

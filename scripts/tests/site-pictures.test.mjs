@@ -65,6 +65,7 @@ test('SPEC-136: every page\'s link preview is the wand hero, with its type, size
   for (const f of htmlFiles(path.join(root, 'www'))) {
     const html = fs.readFileSync(f, 'utf8');
     if (!html.includes('og:image')) continue;
+    if (/[\\/]www[\\/]whats-new[\\/]/.test(f)) continue;   // SPEC-161: a theme page's preview is its newest picture (whats-new.test.mjs)
     n++;
     for (const s of [`<meta property="og:image" content="${SITE}/${SITE_PREVIEW.file}">`, `<meta property="og:image:type" content="image/jpeg">`,
       '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',

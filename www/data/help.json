@@ -433,6 +433,22 @@
       ]
     },
     {
+      "id": "whats-new",
+      "section": "grownups",
+      "title": "What is new in the game",
+      "path": "/help/whats-new/",
+      "changed": "15 December 2026",
+      "text": [
+        "Where can I see what changed in the game? On What is new (top of every page of dreneric.com), or in the game: Settings, What has changed, which shows the last 10 versions and a button to the full list.",
+        "How do I find when something was added? Open What is new and type a word in the search box, for example \"airship\", or choose By theme.",
+        "Why do some changes have a picture? Big updates, the ones that add something new to see or do, get a picture from the game.",
+        "What do New, Better and Fixed mean? New: something you could not do before. Better: something that works or looks better. Fixed: something that was wrong and now works.",
+        "Is what I type in the search box sent anywhere? No. It only filters the page on your device. It is never sent, kept or counted.",
+        "Why are the notes in English when the page is in French or Spanish? Old notes are kept as they were written. The page's buttons and headings are in your language."
+      ],
+      "desc": "Where to see what changed in Adventurers of Drenerics: What is new on the website, by date or theme, with search, and the last 10 versions in Settings."
+    },
+    {
       "id": "quests-and-dungeons",
       "section": "grownups",
       "title": "What is the Quests tab?",

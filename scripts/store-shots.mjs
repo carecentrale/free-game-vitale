@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { PICTURES, PICTURES_OLD, FEATURE, SETS, BAND, HERO_SHARE_MIN } from './shots-list.mjs';
-import { root, place, serve, launch, openGame, tidy, findCastles, openCastle as open, standNear, settle, testGame, clearSky, PIN } from './shots-game.mjs';   // shared with site-shots.mjs (SPEC-136)
+import { root, place, serve, launch, openGame, tidy, findCastles, openCastle as open, standNear, settle, testGame, clearSky, PIN, frontView } from './shots-game.mjs';   // shared with site-shots.mjs (SPEC-136)
 import { captionsIn } from './store-lang.mjs';
 
 const args = process.argv.slice(2);
@@ -59,32 +59,6 @@ async function captioned(browser, S, png, text, file) {
 async function hero3d(page, what = 'the 3D hero') {
   try { await page.waitForFunction(() => window.gameTest.look3.ready(), null, { timeout: 90000 }); }
   catch (e) { throw new Error(`STOPPED: ${what} did not load, so no picture was taken (the old box hero would show)`); }
-}
-
-// A camera held still for the picture (gameTest.holdCamera): from the hero's front, turned by ang (radians) from where the
-// hero looks, d blocks away and h blocks up, looking at a spot sh blocks to the side of the hero so the hero sits off the
-// middle (sh > 0: the hero on the left). turn: the hero is first turned toward the camera (false at a catapult, where the
-// game turns the hero to the field every frame)
-async function frontView(page, { ang = 0.35, d = 4.5, h = 1.9, sh = 0, up = 1.0, turn = true, yaw = null } = {}) {
-  return page.evaluate(([ang, d, h, sh, up, turn, yaw]) => {
-    const G = window.gameTest, [x, y, z] = G.pos, fy = yaw ?? G.heroYaw();
-    // the nearest angle (and then a little closer) from which nothing solid stands between the camera and the hero
-    const clear = (cx, cy, cz) => { for (let k = 0; k <= 24; k++) { const t = k / 24, px = cx + (x - cx) * t, py = cy + (y + 1 - cy) * t, pz = cz + (z - cz) * t; for (const [ox, oz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) if (G.isSolid(G.blockAt(Math.floor(px + ox), Math.floor(py), Math.floor(pz + oz)))) return false; } return true; };
-    let best = null;
-    for (const dd of [d, d * 0.85, d * 0.7]) {
-      for (const k of [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.1, -1.1]) {
-        const a = fy + ang + k, cx = x + Math.sin(a) * dd, cz = z + Math.cos(a) * dd;
-        if (clear(cx, y + h, cz)) { best = [a, cx, cz]; break; }
-      }
-      if (best) break;
-    }
-    if (!best) { const a = fy + ang; best = [a, x + Math.sin(a) * d, z + Math.cos(a) * d]; }
-    const [a, cx, cz] = best, vx = x - cx, vz = z - cz, l = Math.hypot(vx, vz), rx = -vz / l, rz = vx / l;
-    G.holdCamera([cx, y + h, cz], [x + rx * sh, y + up, z + rz * sh]);
-    if (turn) G.faceTo(x + Math.sin(a - ang * 0.6) * 5, z + Math.cos(a - ang * 0.6) * 5);   // three-quarters on to the camera
-    G.stepFrames(Array(4).fill(0.05));
-    return [cx, cz];
-  }, [ang, d, h, sh, up, turn, yaw]);
 }
 
 const SCENES = {

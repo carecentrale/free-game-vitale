@@ -26,6 +26,7 @@ export const PAGES = [
   { path: '/privacy.html', kind: 'html', has: '<html' },
   { path: '/help/', kind: 'html', has: '<html' },
   { path: '/release-notes.html', kind: 'html', has: '<html' },
+  { path: '/whats-new/the-world/', kind: 'html', has: '<html' },   // SPEC-161: a theme page
   { path: '/store/', kind: 'html', has: '<html' },
   { path: '/api/site-settings', kind: 'json' },
   { path: '/live-check-no-such-page', kind: 'missing' },

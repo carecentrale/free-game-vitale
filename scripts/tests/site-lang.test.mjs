@@ -117,10 +117,10 @@ test('SPEC-119 part D: a policy page shows another language only when a person a
 
 test('SPEC-119: release notes from before the website spoke French and Spanish stay English, with a line saying so', () => {
   assert.ok(verBefore('0.6.87', SL.SITE_LANG_FROM) && verBefore('0.6.288', '0.6.289') && !verBefore('0.6.289', '0.6.289') && verBefore('0.6.289', SL.SITE_LANG_FROM) && !verBefore('0.7.1', '0.6.300'));
-  const list = [{ v: '0.9.1', title: 'New', items: ['A new thing'] }, { v: '0.6.200', title: 'Old', items: ['An old thing'] }];
+  const list = [{ v: '0.9.1', date: '2026-12-15', kind: 'new', themes: ['world'], title: 'New', items: ['A new thing'] }, { v: '0.6.200', date: '2026-12-08', kind: 'fixed', themes: ['quests'], title: 'Old', items: ['An old thing'] }];
   const h = releaseNotesPage(list);
-  assert.match(h, /<section class="note" id="v0\.9\.1">/);
-  assert.match(h, /<section class="note" id="v0\.6\.200" translate="no">/);
+  assert.match(h, /<section id="v0\.9\.1" data-t="W">/);   // SPEC-161: notes are grouped; the class went (page weight)
+  assert.match(h, /<section id="v0\.6\.200" translate="no" data-t="Q">/);
   const t = SL.segments(h).map(s => s.text);
   assert.ok(t.includes('A new thing') && !t.includes('An old thing'));
   const out = langPages({ 'www/release-notes.html': h }, ['fr'], () => fake(SL.siteLines({ 'www/release-notes.html': h })))['www/fr/release-notes.html'];

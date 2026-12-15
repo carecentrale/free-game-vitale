@@ -9,12 +9,43 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { glanceHtml } from '../www/glance.mjs';
-import { SITE_PREVIEW } from './shots-list.mjs';   // SPEC-136: the link preview picture   // SPEC-084: the parents page's Example card, the same card as the portal's
+import { SITE_PREVIEW, WN_PICTURES, wnPicFile } from './shots-list.mjs';   // SPEC-136: the link preview picture   // SPEC-084: the parents page's Example card, the same card as the portal's
 
 import { SITE_LANGS_ON, SITE_LANG_FROM, SITE_LINES_FILE, siteLangFile, siteKind, siteLines, siteLinesJson, sitePicker, siteAlternates, SITE_LANG_TAG, translatePage, langPath, langFileOf } from './site-lang.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const GAME_FILE = 'build/prototype-3d-v7.html';
 export const NOTES_FILE = 'www/release-notes.html';
+
+// ---- What is new, grouped (SPEC-161) ----
+// The numbers of the page, together so the owner can ask for a change (not admin settings: the page is built at release time)
+export const WN_WEEKS = 4;          // the last 4 weeks are one group each (This week, Last week, then the dates)
+export const WN_PER_GROUP = 10;     // an open group shows 10 versions, then "Show 10 more"
+export const WN_HIGHLIGHTS = 3;     // "Big new things this month": at most 3 cards
+export const WN_PICS_FROM = '2026-11-01';   // every big version from this day on has a picture from the game (part C)
+export const WN_PIC = { width: 1280, height: 720, kb: 80, totalKB: 4096 };   // each picture, and all of them together
+export const WN_HTML_MAX = Math.round(143760 * 1.2);   // the page may grow 20% at most from the day SPEC-161 was built
+export const WN_SCRIPT = 'www/whats-new.js', WN_SCRIPT_KB = 8;
+// The kinds (one per version) and the 11 themes (one or two per version). A theme's id is what GAME_HISTORY holds; its slug is
+// the address of its own page, /whats-new/<slug>/
+export const WN_KINDS = { new: 'New', better: 'Better', fixed: 'Fixed' };
+export const WN_KIND_KEY = { new: 'n', better: 'b', fixed: 'f' };   // short marks in the page (k-n, k-b, k-f)
+export const WN_THEMES = [
+  { id: 'heroes', key: 'H', slug: 'heroes-and-looks', name: 'Heroes and looks', desc: 'Making your hero, outfits, colours, capes, hats and how heroes look and move.' },
+  { id: 'world', key: 'W', slug: 'the-world', name: 'The world', desc: 'The land, trees, weather, day and night, castles and roads.' },
+  { id: 'creatures', key: 'C', slug: 'creatures-and-companions', name: 'Creatures and companions', desc: 'Monsters, dragons, birds, pets, castle folk, wanderers, Vital and Mirelo.' },
+  { id: 'quests', key: 'Q', slug: 'quests-and-dungeons', name: 'Quests and dungeons', desc: 'Quests, missions, the dungeons of the Underhum, puzzle rooms and catapult ranges.' },
+  { id: 'learning', key: 'L', slug: 'learning-and-quizzes', name: 'Learning and quizzes', desc: 'Quiz friends, maths and words levels, Teacher Mirelo, French, and facts about trees, birds and the sky.' },
+  { id: 'travel', key: 'M', slug: 'moving-and-travel', name: 'Moving and travel', desc: 'Running, jumping, swimming, the map, waystones, waymarks, rafts and airships.' },
+  { id: 'gems', key: 'G', slug: 'gems-market-and-trading', name: 'Gems, Market and trading', desc: 'Gems, the Gem Jar, castle stalls, merchants, trading posts and the Blacksmith.' },
+  { id: 'together', key: 'P', slug: 'playing-together', name: 'Playing together', desc: 'Shared worlds, friends, team dungeons and playing safely with others.' },
+  { id: 'grownups', key: 'A', slug: 'grown-ups-and-safety', name: 'Grown-ups and safety', desc: 'The grown-up PIN, the parent area and portal, limits, purchases and ratings.' },
+  { id: 'settings', key: 'S', slug: 'settings-and-controls', name: 'Settings and controls', desc: 'Controls, game controllers, sound, music, languages and the game\'s settings.' },
+  { id: 'website', key: 'X', slug: 'website-and-help', name: 'Website and help', desc: 'Changes to dreneric.com and the help centre.' },
+];
+export const WN_THEME = Object.fromEntries(WN_THEMES.map(t => [t.id, t]));
+export const WN_THEME_KEY = Object.fromEntries(WN_THEMES.map(t => [t.key, t]));   // one letter per theme in the page (data-t)
+export const wnThemeFile = t => `www/whats-new/${t.slug}/index.html`;
+export const wnThemePath = t => `/whats-new/${t.slug}/`;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -28,8 +59,21 @@ export function gameHistory(game) {
   if (!Array.isArray(list) || !list.length) throw new Error('GAME_HISTORY is empty');
   for (const h of list) {
     if (!/^\d+\.\d+\.\d+$/.test(h.v) || !h.title || !Array.isArray(h.items) || !h.items.length) throw new Error('GAME_HISTORY has an entry with a missing version, title or items: ' + JSON.stringify(h).slice(0, 80));
+    const p = historyProblem(h);
+    if (p) throw new Error('GAME_HISTORY ' + h.v + ': ' + p);
   }
+  for (let i = 1; i < list.length; i++) if (list[i].date > list[i - 1].date) throw new Error('GAME_HISTORY ' + list[i].v + ' has a later date than the newer ' + list[i - 1].v);
   return list;
+}
+
+// SPEC-161 part A: every version carries its release day (date), one kind (new, better or fixed), one or two themes, and
+// big: true when it ships an approved spec that adds something players see
+export function historyProblem(h) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(h.date || '') || isNaN(Date.parse(h.date))) return 'date is missing (YYYY-MM-DD, the release day)';
+  if (!WN_KINDS[h.kind]) return 'kind is missing (new, better or fixed)';
+  if (!Array.isArray(h.themes) || h.themes.length < 1 || h.themes.length > 2 || h.themes.some(t => !WN_THEME[t]) || new Set(h.themes).size !== h.themes.length) return 'themes must be one or two of ' + WN_THEMES.map(t => t.id).join(', ');
+  if ('big' in h && h.big !== true) return 'big is true or left out';
+  return '';
 }
 
 // SPEC-115: the release note Google Play shows for a version (internal, closed testing and production): the version's
@@ -95,6 +139,7 @@ const HELP = helpList();
 for (const sec of HELP.sections) SITE_PAGES[helpFile(sec.path)] = { path: sec.path, current: sec.id === 'playing' ? 'how' : 'help' };
 for (const a of helpShown(HELP)) SITE_PAGES[helpFile(a.path)] = { path: a.path, current: 'help' };
 SITE_PAGES['www/help/index.html'] = { path: '/help/', current: 'help' };
+for (const t of WN_THEMES) SITE_PAGES[wnThemeFile(t)] = { path: wnThemePath(t), current: 'new', theme: t.id };   // SPEC-161 part E
 const linkify = t => esc(t).replace(/\b(dreneric\.com(\/[a-z0-9\-./#]*[a-z0-9\/])?)/g, (m, _a, p) => `<a href="${p || '/'}">${m}</a>`)
   .replace(/\b(support@send\.dreneric\.com)\b/g, '<a href="mailto:$1">$1</a>');
 // SPEC-148: the line [[age-ratings-table]] is the table of every region, filled from the owner's setting by
@@ -305,6 +350,9 @@ export function siteHead(page, html, on = SITE_LANGS_ON, translated = false) {
 <link rel="icon" type="image/png" href="/icon-96.png" sizes="96x96">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">`;
   if (page.noPreview) return icons + '\n<meta name="robots" content="noindex">';
+  // SPEC-161: a theme page's preview is its newest picture from the game (read from the game's history when not set yet)
+  if (page.theme && !page.preview) page.preview = wnThemePreview(WN_THEME[page.theme], gameHistory(fs.readFileSync(path.join(root, GAME_FILE), 'utf8')));
+  const pv = page.preview || SITE_PREVIEW;
   const extra = (page.noindex ? '\n<meta name="robots" content="noindex">' : '') +
     (page.path === '/' ? '\n' + HOME_LD.map(o => `<script type="application/ld+json">${JSON.stringify(o)}</script>`).join('\n') : '') +
     (COUNTED(page) ? '\n' + RATINGS_TAG + '\n' + COUNTER_TAG : '') +
@@ -317,11 +365,11 @@ export function siteHead(page, html, on = SITE_LANGS_ON, translated = false) {
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${desc}">
 <meta property="og:url" content="${SITE}${page.path}">
-<meta property="og:image" content="${SITE}/${SITE_PREVIEW.file}">
-<meta property="og:image:type" content="${SITE_PREVIEW.type}">
-<meta property="og:image:width" content="${SITE_PREVIEW.width}">
-<meta property="og:image:height" content="${SITE_PREVIEW.height}">
-<meta property="og:image:alt" content="${SITE_PREVIEW.alt.en}">
+<meta property="og:image" content="${SITE}/${pv.file}">
+<meta property="og:image:type" content="${pv.type}">
+<meta property="og:image:width" content="${pv.width}">
+<meta property="og:image:height" content="${pv.height}">
+<meta property="og:image:alt" content="${esc(pv.alt.en)}">
 <meta name="twitter:card" content="summary_large_image">` + extra;
 }
 
@@ -434,35 +482,166 @@ export function withGuideLists(guide) {
 // The whole release notes page ("What is new" everywhere, owner 23 Nov 2026; the address stays /release-notes.html)
 // SPEC-119: release notes from before the website spoke French and Spanish stay English
 export const verBefore = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; };
+// ---- SPEC-161: the page grouped by date and by theme, with pictures, kinds and a search in the page ----
+// Every note is in the page as written here (folds are <details>, so the words are there with JavaScript off); /whats-new.js
+// only shows, hides and moves what is already on the page. Nothing typed in its search leaves the browser.
+const DAY = 864e5;
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const dayT = s => Date.parse(s + 'T00:00:00Z');
+const ymd = t => new Date(t).toISOString().slice(0, 10);
+const mondayOf = t => t - ((new Date(t).getUTCDay() + 6) % 7) * DAY;
+export const wnDay = s => { const d = new Date(dayT(s)); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+export function wnRange(a, b) {
+  const x = new Date(a), y = new Date(b);
+  if (x.getUTCFullYear() !== y.getUTCFullYear()) return `${wnDay(ymd(a))} to ${wnDay(ymd(b))}`;
+  if (x.getUTCMonth() !== y.getUTCMonth()) return `${x.getUTCDate()} ${MON[x.getUTCMonth()]} to ${y.getUTCDate()} ${MON[y.getUTCMonth()]} ${y.getUTCFullYear()}`;
+  return `${x.getUTCDate()} to ${y.getUTCDate()} ${MON[y.getUTCMonth()]} ${y.getUTCFullYear()}`;
+}
+const versions = n => n === 1 ? '1 version' : n + ' versions';
+// The groups of By date, newest first: the last WN_WEEKS weeks (Monday to Sunday) counted from the newest version's day (the
+// day the page is built), then each earlier month of that year, then one group per earlier year
+export function wnDateGroups(list) {
+  const ref = dayT(list[0].date), w0 = mondayOf(ref), year = new Date(ref).getUTCFullYear(), out = [];
+  for (const h of list) {
+    const t = dayT(h.date), d = new Date(t), k = Math.round((w0 - mondayOf(t)) / (7 * DAY));
+    let id, label;
+    if (k < WN_WEEKS) { id = 'wk' + k; label = k === 0 ? 'This week' : k === 1 ? 'Last week' : wnRange(mondayOf(t), mondayOf(t) + 6 * DAY); }
+    else if (d.getUTCFullYear() === year) { id = 'm' + h.date.slice(0, 7); label = MONTH[d.getUTCMonth()] + ' ' + year; }
+    else { id = 'y' + d.getUTCFullYear(); label = String(d.getUTCFullYear()); }
+    const g = out[out.length - 1];
+    if (g && g.id === id) g.list.push(h); else out.push({ id, label, list: [h] });
+  }
+  return out;
+}
+// "Most changed": the group's three biggest themes (ties in the order of WN_THEMES)
+export function wnMostChanged(list) {
+  const n = {};
+  for (const h of list) for (const t of h.themes) n[t] = (n[t] || 0) + 1;
+  return WN_THEMES.filter(t => n[t.id]).sort((a, b) => n[b.id] - n[a.id]).slice(0, 3).map(t => t.name);
+}
+export const wnPicOf = v => WN_PICTURES.find(r => r.v === v);
+const wnImg = (r, alt) => `<img src="/${wnPicFile(r.v)}" alt="${esc(alt)}" width="${WN_PIC.width}" height="${WN_PIC.height}" loading="lazy">`;
+// One version, as light as it can be (part E: the page grows 20% at most): the date is a <time> with the day (/whats-new.js
+// writes it in words, in the page's language), the kind one short mark, the themes one letter each in data-t (the script
+// adds the theme links from them; theme pages have them written in). Older notes stay English (SPEC-119): translate="no" on
+// the whole note, or, when it has a picture, on its title and lines only, so the picture's words are translated.
+// tags: the theme links written into the page (theme pages)
+export function wnEntry(h, tags = false) {
+  const old = verBefore(h.v, SITE_LANG_FROM), pic = wnPicOf(h.v), no = ' translate="no"';
+  const t = tags ? h.themes.map(x => ` <a href="${wnThemePath(WN_THEME[x])}">${esc(WN_THEME[x].name)}</a>`).join('') : '';
+  return `<section id="v${esc(h.v)}"${old && !pic ? no : ''} data-t="${h.themes.map(x => WN_THEME[x].key).join('')}"><h3${old && pic ? no : ''}><span>${esc(h.v)}</span> ${esc(h.title)}</h3>` +
+    `<p><time>${h.date}</time> <b class="k-${WN_KIND_KEY[h.kind]}">${WN_KINDS[h.kind]}</b>${t}</p>${pic ? wnImg(pic, pic.alt) : ''}` +
+    `<ul${old && pic ? no : ''}>${[...(Array.isArray(h.web) ? h.web : []), ...h.items].map(i => `<li>${esc(i)}</li>`).join('')}</ul></section>\n`;
+}
+// The page as it was before SPEC-161 (every version open, one after another), for the size rule of part E: the new page may
+// be at most 20% bigger than the old page would be for the same versions
+export function oldNotesSize(list) {
+  return Buffer.byteLength(list.map(h => `  <section class="note" id="v${esc(h.v)}"${verBefore(h.v, SITE_LANG_FROM) ? ' translate="no"' : ''}>\n    <h2><span class="ver">${esc(h.v)}</span> ${esc(h.title)}</h2>\n    <ul>\n` +
+    [...(Array.isArray(h.web) ? h.web : []), ...h.items].map(i => `      <li>${esc(i)}</li>\n`).join('') + '    </ul>\n  </section>\n').join('')) + 4400;   // 4400: the old page's head, top bar, title and footer
+}
+// Big new things this month: the newest big versions of the newest version's month that have their picture
+export function wnHighlights(list) {
+  const m = list[0].date.slice(0, 7);
+  return list.filter(h => h.big && h.date.slice(0, 7) === m && wnPicOf(h.v)).slice(0, WN_HIGHLIGHTS);
+}
+export function wnThemeCounts(list) {
+  return WN_THEMES.map(t => { const l = list.filter(h => h.themes.includes(t.id)); return { t, n: l.length, newest: l[0] ? l[0].date : null }; });
+}
+
 export function releaseNotesPage(list) {
-  const entries = list.map(h =>
-    `  <section class="note" id="v${esc(h.v)}"${verBefore(h.v, SITE_LANG_FROM) ? ' translate="no"' : ''}>\n    <h2><span class="ver">${esc(h.v)}</span> ${esc(h.title)}</h2>\n    <ul>\n` +
-    [...(Array.isArray(h.web) ? h.web : []), ...h.items].map(i => `      <li>${esc(i)}</li>\n`).join('') + '    </ul>\n  </section>\n').join('');
+  const groups = wnDateGroups(list), hi = wnHighlights(list);
+  const date = groups.map((g, i) => `<details class="wn-g" id="${g.id}"${i === 0 ? ' open' : ''}><summary><h2>${esc(g.label)}</h2> <span class="wn-c">${versions(g.list.length)}</span> <span class="wn-mc">Most changed: ${esc(wnMostChanged(g.list).join(', '))}</span></summary>\n` +
+    g.list.map(h => wnEntry(h)).join('') + '</details>\n').join('');
+  const counts = wnThemeCounts(list).filter(c => c.n), first = counts.slice().sort((a, b) => (b.newest > a.newest) - (b.newest < a.newest))[0];
+  const theme = counts.map(c => `<details class="wn-g" data-th="${c.t.id}" data-key="${c.t.key}" data-u="${wnThemePath(c.t)}"${c === first ? ' open' : ''}><summary><h2>${esc(c.t.name)}</h2> <span class="wn-c">${versions(c.n)}</span> <span class="wn-mc">Newest: ${wnDay(c.newest)}</span></summary>` +
+    `<p class="wn-tp"><a href="${wnThemePath(c.t)}">Every change in ${esc(c.t.name)}</a></p></details>\n`).join('');
+  const cards = hi.length ? `<section class="wn-hi" aria-labelledby="wnHi"><h2 id="wnHi">Big new things this month</h2><div class="wn-cards">` +
+    hi.map(h => `<a class="wn-card" href="#v${esc(h.v)}">${wnImg(wnPicOf(h.v), '')}<b>${esc(h.title)}</b> <span class="muted">${esc(h.v)}, ${wnDay(h.date)}</span></a>`).join('') + '</div></section>\n' : '';
+  const sw = (label, key, items) => `<div class="wn-sw" role="group" aria-label="${label}">` + items.map(([v, t], i) => `<button type="button" data-${key}="${v}" aria-pressed="${i === 0}">${t}</button>`).join('') + '</div>';
   const page = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>What is new: Adventurers of Drenerics</title>
-<meta name="description" content="What has changed in each version of Adventurers of Drenerics, newest first.">
+<meta name="description" content="What has changed in each version of Adventurers of Drenerics, by date or by theme, with a picture for each big update.">
 <!-- site-head -->
 <!-- /site-head -->
 </head>
 <body>
 <!-- site-header -->
 <!-- /site-header -->
-<main id="main" class="page">
+<main id="main" class="page wn">
   <h1>What is new</h1>
-  <div class="muted">Adventurers of Drenerics. What has changed in each version, newest first. The newest version is ${esc(list[0].v)}.</div>
+  <div class="muted">Adventurers of Drenerics. What has changed in each version. The newest version is ${esc(list[0].v)}, from ${wnDay(list[0].date)}.</div>
   <p>New to the game, or looking for how something works? Read <a href="/how-to-play.html">How to play</a>.</p>
+${cards}<div class="wn-bar" id="wnBar" hidden>${sw('Show the changes', 'view', [['date', 'By date'], ['theme', 'By theme']])}${sw('Kind of change', 'k', [['', 'All'], ...Object.entries(WN_KINDS)])}
+<div class="wn-find" role="search"><label for="wnQ">Find a change</label><input id="wnQ" type="search" placeholder="Find a change, for example: airship" autocomplete="off" spellcheck="false"><button type="button" id="wnX" aria-label="Clear the search" hidden>&times;</button></div>
+<div role="status"><p id="wnNone" hidden>Nothing found for that. Try another word.</p></div></div>
+<ul id="wnWords" hidden><li data-w="more">Show 10 more</li><li data-w="open">Open</li><li data-w="fold">Fold</li></ul>
+<div id="wnDate">
+${date}</div>
+<div id="wnTheme" hidden>
+${theme}</div>
+</main>
+<!-- site-footer -->
+<!-- /site-footer -->
+<script defer src="/whats-new.js"></script>
+</body>
+</html>
+`;
+  return withSiteBlocks(NOTES_FILE, page);
+}
 
-${entries}</main>
+// One theme's own page (part E): every version of the theme, newest first, grouped by month, with its own title and
+// description; its link preview picture is the theme's newest picture from the game
+export function wnThemeTitle(t) {
+  for (const x of [`What is new in ${t.name}: Adventurers of Drenerics`, `What is new in ${t.name} | Drenerics`]) if (x.length <= TITLE_MAX) return x;
+  return fitText(`What is new in ${t.name}`, TITLE_MAX);
+}
+export function wnThemePreview(t, list) {
+  const h = list.find(x => x.themes.includes(t.id) && wnPicOf(x.v));
+  return h ? { file: wnPicFile(h.v), width: WN_PIC.width, height: WN_PIC.height, type: 'image/webp', alt: { en: wnPicOf(h.v).alt } } : null;
+}
+export function wnThemePage(t, list) {
+  const l = list.filter(h => h.themes.includes(t.id));
+  const months = [];
+  for (const h of l) { const m = h.date.slice(0, 7), g = months[months.length - 1]; if (g && g.m === m) g.list.push(h); else months.push({ m, list: [h] }); }
+  const body = months.map(g => `<h2>${MONTH[Number(g.m.slice(5)) - 1]} ${g.m.slice(0, 4)}</h2>\n` + g.list.map(h => wnEntry(h, true)).join('')).join('');
+  const page = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(wnThemeTitle(t))}</title>
+<meta name="description" content="${esc(fitText(`What has changed in ${t.name} in Adventurers of Drenerics, newest first. ${t.desc}`, DESC_MAX))}">
+<!-- site-head -->
+<!-- /site-head -->
+</head>
+<body>
+<!-- site-header -->
+<!-- /site-header -->
+<main id="main" class="page wn">
+  <nav class="muted crumbs" aria-label="Where you are"><a href="/release-notes.html">What is new</a> &rsaquo; ${esc(t.name)}</nav>
+  <h1>What is new in ${esc(t.name)}</h1>
+  <p>${esc(t.desc)}</p>
+  <p class="muted">${versions(l.length)}, the newest from ${l.length ? wnDay(l[0].date) : ''}. <a href="/release-notes.html">See every change, by date or by theme</a></p>
+${body}</main>
 <!-- site-footer -->
 <!-- /site-footer -->
 </body>
 </html>
 `;
-  return withSiteBlocks(NOTES_FILE, page);
+  SITE_PAGES[wnThemeFile(t)].preview = wnThemePreview(t, list);
+  return withSiteBlocks(wnThemeFile(t), page);
+}
+export function wnThemePages(list) { return Object.fromEntries(WN_THEMES.map(t => [wnThemeFile(t), wnThemePage(t, list)])); }
+// sitemap.xml: the main page's lastmod is the newest version's day, each theme page's the newest day of its theme
+export function wnSitemapDates(list) {
+  const out = { '/release-notes.html': list[0].date };
+  for (const c of wnThemeCounts(list)) if (c.newest) out[wnThemePath(c.t)] = c.newest;
+  return out;
 }
 
 // ---- robots.txt and sitemap.xml (SPEC-055): every website page with a preview, never /admin.html ----
@@ -493,6 +672,12 @@ export function sitemapDatesGit(files) {
   }
   return out;
 }
+// A help article's own "Last changed" day, for a new page git cannot date yet (a shallow copy, SPEC-161: /help/whats-new/)
+export function helpSitemapDates(H = HELP) {
+  const out = {};
+  for (const a of helpShown(H)) { const t = Date.parse(a.changed + ' UTC'); if (!isNaN(t)) out[a.path] = new Date(t).toISOString().slice(0, 10); }
+  return out;
+}
 export function sitemapXml(dates = sitemapDatesNow(), on = SITE_LANGS_ON) {
   const urls = sitemapPages().flatMap(([f, p]) => ['en', ...(siteKind(f) ? on : [])].map(l => `  <url><loc>${SITE}${langPath(l, p.path)}</loc>${dates[p.path] ? `<lastmod>${dates[p.path]}</lastmod>` : ''}</url>`));
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
@@ -519,11 +704,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const list = gameHistory(game);
   fs.writeFileSync(path.join(root, NOTES_FILE), releaseNotesPage(list));
   console.log(`${NOTES_FILE}: ${list.length} versions, newest ${list[0].v}`);
+  for (const [file, html] of Object.entries(wnThemePages(list))) { fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); fs.writeFileSync(path.join(root, file), html); }   // SPEC-161
+  console.log('whats-new: ' + WN_THEMES.length + ' theme pages written');
   fs.writeFileSync(path.join(root, PLAY_NOTE_FILE), playNote(list));   // SPEC-115
   fs.writeFileSync(path.join(root, 'www/robots.txt'), robotsTxt());
   console.log('www/robots.txt written');
   for (const file of Object.keys(SITE_PAGES)) {
-    if (file === NOTES_FILE) continue;
+    if (file === NOTES_FILE || file.startsWith('www/whats-new/')) continue;
     const p = path.join(root, file);
     if (!fs.existsSync(p)) { console.log(file + ': missing'); continue; }
     let html = withSiteBlocks(file, fs.readFileSync(p, 'utf8'));
@@ -546,6 +733,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   for (const [file, html] of Object.entries(tr)) { fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); fs.writeFileSync(path.join(root, file), html); }
   if (SITE_LANGS_ON.length) console.log(`pages in ${SITE_LANGS_ON.join(', ')}: ${Object.keys(tr).length}`);
   // last, so the dates see every page written above (SPEC-102)
-  fs.writeFileSync(path.join(root, 'www/sitemap.xml'), sitemapXml({ ...sitemapDatesNow(), ...sitemapDatesGit(sitemapPages()) }));
+  fs.writeFileSync(path.join(root, 'www/sitemap.xml'), sitemapXml({ ...helpSitemapDates(), ...sitemapDatesNow(), ...sitemapDatesGit(sitemapPages()), ...wnSitemapDates(list) }));
   console.log('www/sitemap.xml written');
 }

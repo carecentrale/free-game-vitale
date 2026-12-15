@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.356">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.357">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -11789,202 +11789,206 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
-  { v: '0.6.356', title: 'Natural roads', items: [
+  { v: '0.6.357', date: '2026-12-15', kind: 'better', themes: ['website', 'settings'], title: 'What is new, grouped', items: [
+    'What is new on the website is now grouped by week, month and theme, with a picture for each big update and a search box that finds changes as you type.',
+    'In Settings, What has changed shows the last 10 versions and a button to see every change on the website.',
+  ] },
+  { v: '0.6.356', date: '2026-12-15', kind: 'new', themes: ['world', 'travel'], big: true, title: 'Natural roads', items: [
     'Roads are more natural: straight across open land, round lakes, and sometimes through a mountain in a tunnel with lamps.',
     'No monster ever goes into a tunnel. On the map, a dashed road is a tunnel.',
     'The roads in every world are new: land you have changed is kept as it is.',
   ] },
-  { v: '0.6.355', title: 'Photos for four more sky cards', items: [
+  { v: '0.6.355', date: '2026-12-14', kind: 'better', themes: ['learning'], title: 'Photos for four more sky cards', items: [
     'The Star Roads, the Deepfoot, the Imp\'s Hat and the Keeping Bell now show a real photo from NASA on their cards, like the other sky things.',
   ] },
-  { v: '0.6.354', title: 'Fireballs hit trees', items: [
+  { v: '0.6.354', date: '2026-12-13', kind: 'fixed', themes: ['world'], title: 'Fireballs hit trees', items: [
     'A fireball now bursts on a tree when it hits the trunk or the leaves. Before, it flew right through.',
     'With the camera turned round to look behind your hero, a tap low on the screen sends the fireball the way you are looking, not back towards you.',
   ] },
-  { v: '0.6.353', title: 'Smooth airship rides', items: [
+  { v: '0.6.353', date: '2026-12-13', kind: 'fixed', themes: ['travel'], title: 'Smooth airship rides', items: [
     'Riding an airship is smooth now: your hero and the camera move with the deck, so the airship no longer shakes as it flies.',
     'When a card or question opens aboard, you stay right where you stood on the deck. Before, your hero seemed to be left behind in the sky.',
   ] },
-  { v: '0.6.352', title: 'Moon flowers glow brightest', items: [
+  { v: '0.6.352', date: '2026-12-13', kind: 'better', themes: ['world'], title: 'Moon flowers glow brightest', items: [
     'Moon flowers and moon jars now glow softly all round, so the flower is the light and its moonmotes are small sparks circling it.',
   ] },
-  { v: '0.6.351', title: 'Pick a quest and see it chosen', items: [
+  { v: '0.6.351', date: '2026-12-13', kind: 'better', themes: ['quests', 'settings'], title: 'Pick a quest and see it chosen', items: [
     'With Quests open on a computer, pressing a quest\'s number now keeps the list open: the quest lights up and says Following, so you can see it was chosen. Press Q or Esc to close.',
   ] },
-  { v: '0.6.350', title: 'Run with the stick', items: [
+  { v: '0.6.350', date: '2026-12-13', kind: 'better', themes: ['settings', 'travel'], title: 'Run with the stick', items: [
     'On a tablet or phone, push the thumb stick all the way out to run. It glows green while you run. The RUN button is gone, and LOCK now sits beside JUMP.',
   ] },
-  { v: '0.6.349', title: 'Lock on to a target', items: [
+  { v: '0.6.349', date: '2026-12-13', kind: 'new', themes: ['settings', 'creatures'], big: true, title: 'Lock on to a target', items: [
     'Lock on! Press R (or tap LOCK) to put a glowing ring under the nearest monster. Your hits and fireballs go to it. Press again for the next one.',
     'With no monster near, lock on to a seller, a quiz friend, a humstone or a chest, then press E to use it. Settings, Controls can turn lock-on off.',
     'Vital\'s step 8 now has two straw targets to practise locking on.',
   ] },
-  { v: '0.6.348', title: 'Brighter nights', items: [
+  { v: '0.6.348', date: '2026-12-13', kind: 'better', themes: ['world'], title: 'Brighter nights', items: [
     'Nights are a little brighter, so you can see the land around you. Moody and Bright in Settings move up too.',
   ] },
-  { v: '0.6.347', title: 'Sea sparkle stays on the water', items: [
+  { v: '0.6.347', date: '2026-12-13', kind: 'fixed', themes: ['world'], title: 'Sea sparkle stays on the water', items: [
     'The glowing sea sparkle you see at night now lies on the waves as soft round glints. It no longer floats as little blue squares over the beach and the rocks.',
   ] },
-  { v: '0.6.346', title: 'Q for Quests, C for Companions', items: [
+  { v: '0.6.346', date: '2026-12-13', kind: 'new', themes: ['settings', 'quests'], title: 'Q for Quests, C for Companions', items: [
     'On a computer, press Q to open your Quests and C to open your Companions. Press it again to close.',
     'With Quests open, each quest has a number: press 1 to 9 to pick that quest, with no clicking.',
   ] },
-  { v: '0.6.345', title: 'Click away to close', items: [
+  { v: '0.6.345', date: '2026-12-13', kind: 'better', themes: ['settings'], title: 'Click away to close', items: [
     'Every card and box now closes when you tap or click the dark area around it, like the Lanternmast map and the cards of the people you meet. The Ringbook closes when you tap outside it.',
   ] },
-  { v: '0.6.344', title: 'Heroes stand just under 2 blocks tall', items: [
+  { v: '0.6.344', date: '2026-12-13', kind: 'better', themes: ['heroes'], big: true, title: 'Heroes stand just under 2 blocks tall', items: [
     'Heroes now stand just under 2 blocks tall, the right size for the world. You still fit through any doorway 2 blocks high.',
   ] },
-  { v: '0.6.343', title: 'Mouse cross through the eyes only', items: [
+  { v: '0.6.343', date: '2026-12-13', kind: 'fixed', themes: ['settings'], title: 'Mouse cross through the eyes only', items: [
     'With Look with the mouse, the small cross now shows only when you look through your hero\'s eyes, not on your hero\'s back.',
   ] },
-  { v: '0.6.342', title: 'Look around with the mouse', items: [
+  { v: '0.6.342', date: '2026-12-13', kind: 'new', themes: ['settings'], title: 'Look around with the mouse', items: [
     'On a computer, click the game once and just move the mouse to look around, with no button to hold. A small cross shows where you dig, build and tap. Press Esc to get the mouse pointer back. You can turn it off in Settings.',
   ] },
-  { v: '0.6.341', title: 'Climbing steps facing forward', items: [
+  { v: '0.6.341', date: '2026-12-13', kind: 'fixed', themes: ['travel', 'heroes'], title: 'Climbing steps facing forward', items: [
     'Jumping up onto a block, your hero now keeps facing the way you walk. Before, the hero turned to one side while pulling up.',
   ] },
-  { v: '0.6.340', title: 'Look up at the sky', items: [
+  { v: '0.6.340', date: '2026-12-13', kind: 'fixed', themes: ['settings', 'world'], title: 'Look up at the sky', items: [
     'Looking up from behind your hero now shows the sky (and its stars to tap), not the ground from below.',
   ] },
-  { v: '0.6.339', title: 'App reviewers skip the PIN', items: [
+  { v: '0.6.339', date: '2026-12-13', kind: 'better', themes: ['grownups'], title: 'App reviewers skip the PIN', items: [
     'Grown-ups: Google Play\'s app reviewers now sign in on the grown-up PIN card itself. Nothing changes for families: your PIN works as before.',
   ] },
-  { v: '0.6.338', title: 'A sign-in for app reviewers', items: [
+  { v: '0.6.338', date: '2026-12-13', kind: 'new', themes: ['grownups'], title: 'A sign-in for app reviewers', items: [
     'Grown-ups: Google Play\'s app reviewers now have their own sign-in to check the parent area. Nothing changes for families.',
   ] },
-  { v: '0.6.337', title: 'Sky and night safety records', items: [
+  { v: '0.6.337', date: '2026-12-13', kind: 'better', themes: ['grownups'], title: 'Sky and night safety records', items: [
     'The game now keeps simple counts of the night sky, Bead Night and night creature moments, like every other part of the game, to help keep play safe.',
   ] },
-  { v: '0.6.336', title: 'Real bats, foxes and owls', items: [
+  { v: '0.6.336', date: '2026-12-13', kind: 'better', themes: ['creatures'], title: 'Real bats, foxes and owls', items: [
     'The night bats, foxes and owls are now real 3D animals: watch the foxes trot and the owls glide.',
   ] },
-  { v: '0.6.335', title: 'Night creatures', items: [
+  { v: '0.6.335', date: '2026-12-12', kind: 'new', themes: ['creatures', 'learning'], big: true, title: 'Night creatures', items: [
     'Night creatures are out! Spot bats, owls, foxes and hedgehogs after dark, and tap them to learn a true fact.',
   ] },
-  { v: '0.6.334', title: 'Tap the sky to learn', items: [
+  { v: '0.6.334', date: '2026-12-12', kind: 'new', themes: ['learning', 'world'], big: true, title: 'Tap the sky to learn', items: [
     'Tap the sky to learn! Every moon, star picture and far world has a card with a true fact and a real NASA photo. Fill your Sky book for badges.',
   ] },
-  { v: '0.6.333', title: 'Sterrow the Skyreader', items: [
+  { v: '0.6.333', date: '2026-12-12', kind: 'new', themes: ['learning', 'travel'], big: true, title: 'Sterrow the Skyreader', items: [
     'Meet Sterrow the Skyreader on every airship! At night, look through her Long Glass and discover secrets in the sky.',
   ] },
-  { v: '0.6.332', title: 'A sky for every world', items: [
+  { v: '0.6.332', date: '2026-12-12', kind: 'new', themes: ['world'], big: true, title: 'A sky for every world', items: [
     'Every world now has its own sky! Look for ringed worlds, giant moons, a second sun or a honey sky.',
     'Each land shows the sky its own way: the desert has the most stars. High on an airship you see even more.',
   ] },
-  { v: '0.6.331', title: 'Look up at night', items: [
+  { v: '0.6.331', date: '2026-12-12', kind: 'new', themes: ['world'], big: true, title: 'Look up at night', items: [
     'Look up at night! Stars, twelve star pictures, three dancing moons and shooting stars.',
     'Every 33 nights, meet the Ringreaders at Roundmere, the round frozen lake in the snow lands, for Bead Night.',
     'Hum with the dragons to hear Tissa\'s Bead hum back, and earn the Bead Night badge.',
   ] },
-  { v: '0.6.330', title: 'Day and night', items: [
+  { v: '0.6.330', date: '2026-12-12', kind: 'new', themes: ['world'], big: true, title: 'Day and night', items: [
     'Day and night are here! Watch the sun set, then light your way with moon jars. Nights are dark but never scary.',
     'A day lasts 20 minutes, with about 8 minutes of night. Friends in your world see the same sky.',
     'Settings has Night brightness and Simple sky, for older phones.',
     'For grown-ups: Daytime only, in Play time. It is off to start.',
   ] },
-  { v: '0.6.329', title: 'Dunna has a whole body', items: [
+  { v: '0.6.329', date: '2026-12-12', kind: 'better', themes: ['creatures', 'quests'], title: 'Dunna has a whole body', items: [
     'Dunna Deepwick, who greets you in the Underhum, is now a whole 3D Dwarf with arms, legs and a face, wearing her brass helmet with the blue lamp. She turns to look at you when you come near.',
   ] },
-  { v: '0.6.328', title: 'Your moon jar in your hand', items: [
+  { v: '0.6.328', date: '2026-12-12', kind: 'better', themes: ['heroes', 'world'], title: 'Your moon jar in your hand', items: [
     'When you carry a moon jar, your hero now holds it out by its little wire handle, so you can see it from every side.',
   ] },
-  { v: '0.6.327', title: 'Humstones wait for a tap', items: [
+  { v: '0.6.327', date: '2026-12-12', kind: 'better', themes: ['quests'], title: 'Humstones wait for a tap', items: [
     'Walking up to a humstone no longer opens its card. The stone hums instead, and a line in the Activity log says so. Tap or click the humstone when you want to go in.',
     'Out of hearts in a dungeon? The game first says "You were defeated!", the Underhum sings for a moment, and then you are back up at the humstone by yourself. No button to press.'] },
-  { v: '0.6.326', title: 'Torches in the castles', items: [
+  { v: '0.6.326', date: '2026-12-12', kind: 'better', themes: ['world'], title: 'Torches in the castles', items: [
     'Castle halls, rooms and passages are no longer dark: torches now hang on the inside walls of every castle and tower house, and light the stone around them.',
   ] },
-  { v: '0.6.325', title: 'Brighter moon jars', items: [
+  { v: '0.6.325', date: '2026-12-12', kind: 'better', themes: ['world'], big: true, title: 'Brighter moon jars', items: [
     "Moon jars now shine brighter and further than a flower on its own, and draw more moonmotes. Carry one and you'll see the jar in your hand. Lid off, lights on!",
     'When the castle bell rings, watch the moon jars: every one blinks with the bell.',
   ] },
-  { v: '0.6.324', title: 'Mirelo waits on the shore', items: [
+  { v: '0.6.324', date: '2026-12-12', kind: 'fixed', themes: ['creatures'], title: 'Mirelo waits on the shore', items: [
     'Mirelo no longer walks out over the water to reach you when you swim: he waits on the shore until you come back to land.',
     'Quiz friends and Mirelo now give you 5 to 10 minutes of play before their first visit, instead of coming as soon as you start.',
   ] },
-  { v: '0.6.323', title: 'Official age ratings for grown-ups', items: [
+  { v: '0.6.323', date: '2026-12-12', kind: 'new', themes: ['grownups', 'website'], title: 'Official age ratings for grown-ups', items: [
     'Grown-ups: the parent area now shows the official age rating of the Google Play app. Every country\'s rating is on the website, at the bottom of every page and in Help, under What is the game rated?',
   ], web: ['The website now shows the game\'s official age ratings for each country, at the bottom of every page and in Help.'] },
-  { v: '0.6.322', title: 'Signposts name the castles', items: [
+  { v: '0.6.322', date: '2026-12-12', kind: 'better', themes: ['world', 'travel'], title: 'Signposts name the castles', items: [
     'The signpost at every castle gate now shows the name of the castle each road goes to, on both sides of each arm, and no longer flickers.',
     'The signpost stands on the other side of the road from the waystone, so its arms no longer poke into the waystone.',
   ] },
-  { v: '0.6.321', title: 'Moon jars leave the quick bar', items: [
+  { v: '0.6.321', date: '2026-12-12', kind: 'fixed', themes: ['settings'], title: 'Moon jars leave the quick bar', items: [
     'When you use your last moon jar or moon flower, its quick bar slot is now empty again instead of showing x0.',
   ] },
-  { v: '0.6.320', title: 'Swimming, not hopping', items: [
+  { v: '0.6.320', date: '2026-12-12', kind: 'fixed', themes: ['travel'], title: 'Swimming, not hopping', items: [
     'Tapping jump again and again in deep water no longer hops your hero across the water. At the surface your hero keeps swimming: swimming speed, no running and no double jump. Swim to the shore and hold jump to climb out.',
   ] },
-  { v: '0.6.319', title: 'Moon gardens grow back', items: [
+  { v: '0.6.319', date: '2026-12-12', kind: 'better', themes: ['world'], title: 'Moon gardens grow back', items: [
     'After you pick a seedling from a wild moon garden, its flowers turn into little green stubs until tomorrow. Tap it to see how long until a new seedling is ready.',
   ] },
-  { v: '0.6.318', title: 'Truer bird facts', items: [
+  { v: '0.6.318', date: '2026-12-11', kind: 'fixed', themes: ['learning'], title: 'Truer bird facts', items: [
     'Two bird facts were checked after a report and now say many songbirds and most gulls, because not every kind builds its nest that way.',
   ], web: [
     'The website now counts visits with PostHog in Europe: still no cookies and nothing kept in your browser. In the parent portal it counts only which part was opened, never anything on the screen.',
   ] },
-  { v: '0.6.317', title: 'Staying at the catapult', items: [
+  { v: '0.6.317', date: '2026-12-11', kind: 'fixed', themes: ['settings'], title: 'Staying at the catapult', items: [
     'Pressing Esc while a card is open over the catapult now closes the card, and you stay at the catapult.',
   ] },
-  { v: '0.6.316', title: 'Clearer moon gardens', items: [
+  { v: '0.6.316', date: '2026-12-11', kind: 'better', themes: ['world'], title: 'Clearer moon gardens', items: [
     'A wild moon garden you picked from today now says so, and waits until tomorrow before it offers another seedling.',
   ] },
-  { v: '0.6.315', title: 'Catapults turn farther', items: [
+  { v: '0.6.315', date: '2026-12-11', kind: 'better', themes: ['quests'], title: 'Catapults turn farther', items: [
     'A catapult now turns a quarter turn to each side, so you can aim anywhere in front of it.',
     'While you learn, a bright dot shows where your throw will land.',
     'The castle helper who rebuilds the practice hut keeps his new look all the way out to the hut.',
   ] },
-  { v: '0.6.314', title: 'Moon flowers and moon jars', items: [
+  { v: '0.6.314', date: '2026-12-11', kind: 'new', themes: ['world'], big: true, title: 'Moon flowers and moon jars', items: [
     'Light up caves and your houses with moon flowers, or put one in a jar and carry it like a torch! Their scent calls moonmotes that glow all around. Find them growing by caves and lakes, or at the Market.',
   ] },
-  { v: '0.6.313', title: 'Catapults fixed', items: [
+  { v: '0.6.313', date: '2026-12-11', kind: 'fixed', themes: ['quests'], title: 'Catapults fixed', items: [
     'At a catapult you are no longer stepped off and back on by yourself, and your aim stays as you left it.',
     'The target rings lie on the hillside instead of disappearing into the next step, and the practice hut no longer jumps back to its first spot.',
     'At the Steady stage you see the start of your aim line again, and the lines of your last throws fade after a little while.',
   ] },
-  { v: '0.6.312', title: 'Wanderers walk better', items: [
+  { v: '0.6.312', date: '2026-12-11', kind: 'fixed', themes: ['creatures'], title: 'Wanderers walk better', items: [
     'Wanderers walk like heroes now: they go round castle walls and cliffs instead of over them, stay on the ground, and stop to look about when they explore.',
   ] },
-  { v: '0.6.311', title: 'New Google Play pictures', items: [
+  { v: '0.6.311', date: '2026-12-11', kind: 'better', themes: ['website'], title: 'New Google Play pictures', items: [
     'The Google Play page now shows the game as it is today, with the new 3D heroes.',
   ] },
-  { v: '0.6.310', title: 'Wanderers in the sky', items: [
+  { v: '0.6.310', date: '2026-12-11', kind: 'new', themes: ['creatures', 'travel'], title: 'Wanderers in the sky', items: [
     'Wanderers now ride the airships too, with their lantern: tap one aboard to see where they are going.',
   ] },
-  { v: '0.6.309', title: 'One hero, one place', items: [
+  { v: '0.6.309', date: '2026-12-11', kind: 'new', themes: ['settings', 'together'], title: 'One hero, one place', items: [
     'Open your hero in a second window or on another device and the game asks first: Play here moves your hero there, and the other one stops with "You\'re playing somewhere else".',
   ] },
-  { v: '0.6.308', title: 'Things to do aboard', items: [
+  { v: '0.6.308', date: '2026-12-11', kind: 'new', themes: ['travel', 'quests'], big: true, title: 'Things to do aboard', items: [
     'Help the crew, spot secrets with the telescope, collect sky stamps, carry parcels and sing along with Captain Gusterby.',
     'Look for a ! over the crew: feed the boiler, coil the rope or ring the bell for a few gems. A full round of sky stamps gives you a sky ticket.',
   ] },
-  { v: '0.6.307', title: 'Mirelo and the sky folk in 3D', items: [
+  { v: '0.6.307', date: '2026-12-11', kind: 'better', themes: ['creatures'], title: 'Mirelo and the sky folk in 3D', items: [
     'Mirelo the mage, the airship captains and Ottie the tinker now look like real 3D heroes when you are close, with their own hats, goggles, staff and tools.',
   ] },
-  { v: '0.6.306', title: 'Wanderers learn', items: [
+  { v: '0.6.306', date: '2026-12-11', kind: 'new', themes: ['creatures'], big: true, title: 'Wanderers learn', items: [
     'Wanderers now learn what heroes love to do, from how everyone plays each week.',
   ] },
-  { v: '0.6.305', title: 'Busy airships', items: [
+  { v: '0.6.305', date: '2026-12-11', kind: 'new', themes: ['travel', 'creatures'], big: true, title: 'Busy airships', items: [
     'The airships are busy now! Meet the crew and travellers who hop on and off at every stop.',
     'Every airship has an engineer in the engine room, a lookout up on deck and more crew: deckhands, a cook in the tea room, stewards, riggers, a map keeper and a musician. Tap anyone to say hello.',
     'Travellers get on and off at every stop, and each one is going somewhere: tap them to see where they get off.',
   ] },
-  { v: '0.6.304', title: 'Make friends with wanderers', items: [
+  { v: '0.6.304', date: '2026-12-11', kind: 'new', themes: ['creatures', 'together'], big: true, title: 'Make friends with wanderers', items: [
     'Make friends with wanderers! At 3 hearts they come along, and up to 3 can join you in a team dungeon when no friend is online.',
     'Wave, help or give a gift for a heart. Your Companion book is the new Companions tab in the Activity log.',
   ] },
-  { v: '0.6.303', title: 'Guards and merchants in 3D', items: [
+  { v: '0.6.303', date: '2026-12-11', kind: 'better', themes: ['creatures', 'world'], title: 'Guards and merchants in 3D', items: [
     'The guards who ride with the merchants, the merchants on their carts, the catapult helpers and the shopkeepers now look like real 3D heroes when you are close.',
   ] },
-  { v: '0.6.302', title: 'Meet the wanderers', items: [
+  { v: '0.6.302', date: '2026-12-11', kind: 'new', themes: ['creatures'], big: true, title: 'Meet the wanderers', items: [
     'Meet the wanderers! Heroes run by the game now roam every world, chopping, fishing, camping and diving. Look for the lantern.',
     'Tap a wanderer to say hello. The Worlds tab shows how many are in your world.',
   ] },
-  { v: '0.6.301', title: 'A simpler harbour card', items: [
+  { v: '0.6.301', date: '2026-12-11', kind: 'better', themes: ['travel', 'gems'], big: true, title: 'A simpler harbour card', items: [
     "Captain Gusterby's harbour card is much simpler: your tickets, where we fly, and three easy ways to earn a ticket.",
   ] },
-  { v: '0.6.300', title: 'Play with a game controller', items: [
+  { v: '0.6.300', date: '2026-12-11', kind: 'new', themes: ['settings'], big: true, title: 'Play with a game controller', items: [
     'Play with a game controller! PlayStation, Xbox and Switch Pro controllers work on computers, tablets and phones. Press L3 to run.',
     'A dot in the middle of the screen shows what you will dig, build or talk to.',
     'Settings, Controls shows every key, touch and button for your device.',
@@ -11992,434 +11996,434 @@ const GAME_HISTORY = [
     'Grown-ups: the second sign-in step on the parents page now says you set it up earlier, names the entry to open in your authenticator app, and points to your backup codes if your phone is not with you.',
     'Grown-ups: the Pay step names the plan you are buying, shows right above Continue to payment why it is off, and one tap adds the top-up that covers the price.',
   ] },
-  { v: '0.6.299', title: 'Leaving a dungeon for another world', items: [
+  { v: '0.6.299', date: '2026-12-11', kind: 'better', themes: ['quests', 'together'], title: 'Leaving a dungeon for another world', items: [
     'In a dungeon, choosing another world or Go home in the Worlds tab now asks first: "Are you sure? This walks you out of the dungeon." Then you walk out, keep your bag, and a loading screen shows while you travel.',
     'The Letter runes room: the letters are carved stone blocks, the word fills a stone ledge as you spell it, and the sign no longer gives the word away: look at the statue!',
   ] },
-  { v: '0.6.298', title: 'You can run!', items: [
+  { v: '0.6.298', date: '2026-12-11', kind: 'new', themes: ['travel'], big: true, title: 'You can run!', items: [
     'You can run! Hold Shift, tap W twice, or tap RUN. Watch the little ring: when it is empty, catch your breath for a moment.',
   ] },
-  { v: '0.6.297', title: 'A steadier website', items: [
+  { v: '0.6.297', date: '2026-12-11', kind: 'fixed', themes: ['website'], title: 'A steadier website', items: [
     'The website\'s home page now opens with nothing running in front of it, so a problem like the one on 11 December cannot block it again.',
   ] },
-  { v: '0.6.296', title: 'The website opens again', items: [
+  { v: '0.6.296', date: '2026-12-11', kind: 'fixed', themes: ['website'], title: 'The website opens again', items: [
     'The website\'s home page opens again on every phone, tablet and computer (it showed an error page for a while on 11 December).',
   ] },
-  { v: '0.6.295', title: 'A real toll chest', items: [
+  { v: '0.6.295', date: '2026-12-11', kind: 'better', themes: ['quests', 'gems'], title: 'A real toll chest', items: [
     'The toll gate in the dungeons has a real chest: pay with gold coins that show their value, and watch the coins pile up in the chest.',
   ] },
-  { v: '0.6.294', title: 'Clear signs in the dungeons', items: [
+  { v: '0.6.294', date: '2026-12-11', kind: 'fixed', themes: ['quests'], title: 'Clear signs in the dungeons', items: [
     'Signs of the next dungeon room no longer peek through a closed gate in pieces: each room shows its signs once its gate opens.',
   ] },
-  { v: '0.6.293', title: 'Mirelo\'s study desk', items: [
+  { v: '0.6.293', date: '2026-12-10', kind: 'new', themes: ['learning'], big: true, title: 'Mirelo\'s study desk', items: [
     'Mirelo\'s study desk: with a grown-up\'s OK, sit down with Mirelo and learn maths, words and French one step at a time. Say Hello Mirelo to start!',
     'A new badge: Wise about AI. Read How my magic works at Mirelo\'s desk to earn it.',
   ], web: [
     'Grown-ups: choose the study time a day and whether your child may answer by voice (heard on the device only, never recorded or sent), and read every talk with Mirelo for 30 days on the parents website.',
   ] },
-  { v: '0.6.292', title: 'Tutoring talks with Mirelo', items: [
+  { v: '0.6.292', date: '2026-12-10', kind: 'new', themes: ['learning', 'grownups'], big: true, title: 'Tutoring talks with Mirelo', items: [
     'Grown-ups can see how many talks with Mirelo are left today, in For grown-ups.',
   ], web: [
     'Grown-ups: tutoring talks with Mirelo now come with every paid plan, and you can add a Tutoring pack of 100 talks.',
   ] },
-  { v: '0.6.291', title: "Choose your child's game language", items: [
+  { v: '0.6.291', date: '2026-12-10', kind: 'new', themes: ['grownups', 'settings'], title: "Choose your child's game language", items: [
     "Grown-ups can choose each child's game language in the parent portal. Your child can still change it in Settings.",
   ] },
-  { v: '0.6.290', title: 'Smoother dungeons', items: [
+  { v: '0.6.290', date: '2026-12-10', kind: 'better', themes: ['quests'], title: 'Smoother dungeons', items: [
     'No more short freezes when a dungeon floor opens, when you walk into a new room or come back, or when the shadows change',
     'The game now gets each floor ready for your screen while the loading picture shows',
   ] },
-  { v: '0.6.289', title: 'Waymarks', items: [
+  { v: '0.6.289', date: '2026-12-10', kind: 'new', themes: ['travel', 'together'], big: true, title: 'Waymarks', items: [
     'Mark your own spots with waymarks and travel back to them! Share them with friends, or invite a friend to come to you.',
     'Mark this spot is in your bag and on the map: pick a name and a colour. Moving a waymark costs 10 gems; putting one down costs nothing.',
   ] },
-  { v: '0.6.288', title: 'The word quiz in French and Spanish', items: [
+  { v: '0.6.288', date: '2026-12-10', kind: 'new', themes: ['learning'], big: true, title: 'The word quiz in French and Spanish', items: [
     'In French and Spanish, the word quiz mixes up the letters of French or Spanish words.',
     'Before French or Spanish opens, a person checks the story, the start, Settings and the quiz.',
   ] },
-  { v: '0.6.287', title: 'Words that fit in every language', items: [
+  { v: '0.6.287', date: '2026-12-10', kind: 'better', themes: ['settings'], title: 'Words that fit in every language', items: [
     'Longer words in French and Spanish wrap instead of being cut off',
     "The game's buttons, the quick bar and the Powers panel change language at once",
   ] },
-  { v: '0.6.286', title: 'Walking out of a dungeon', items: ['Walking out of a dungeon no longer opens the humstone again straight away.'] },
-  { v: '0.6.285', title: 'Waystones and travel', items: [
+  { v: '0.6.286', date: '2026-12-10', kind: 'fixed', themes: ['quests'], title: 'Walking out of a dungeon', items: ['Walking out of a dungeon no longer opens the humstone again straight away.'] },
+  { v: '0.6.285', date: '2026-12-10', kind: 'new', themes: ['travel'], big: true, title: 'Waystones and travel', items: [
     'Castles now have waystones! Wake one by walking near it, then travel between castles in a shimmer. The purple button is now Travel.',
     'Step into a waystone\'s ring and tap Go. From a waystone travel never rests; from anywhere it takes 10 seconds, then rests 10 minutes.',
   ] },
-  { v: '0.6.284', title: 'Never stuck in a dark dungeon', items: ['If your hero ever ends up outside a dungeon during a run, the game now brings them straight back to their room below, so the dungeon never goes dark.'] },
-  { v: '0.6.283', title: 'Your colours on your hero', items: [
+  { v: '0.6.284', date: '2026-12-10', kind: 'fixed', themes: ['quests'], title: 'Never stuck in a dark dungeon', items: ['If your hero ever ends up outside a dungeon during a run, the game now brings them straight back to their room below, so the dungeon never goes dark.'] },
+  { v: '0.6.283', date: '2026-12-10', kind: 'new', themes: ['heroes'], big: true, title: 'Your colours on your hero', items: [
     'Your Dyer colours now show on your hero: shirt, trousers, shoes and belt, on every outfit. Try it shows a colour or look on your own hero first.',
   ] },
-  { v: '0.6.282', title: 'A big map of your world', items: [
+  { v: '0.6.282', date: '2026-12-10', kind: 'new', themes: ['travel'], big: true, title: 'A big map of your world', items: [
     'A big map of your world! It fills in as you explore, and shows the castles you have found.',
     'Zoom with + and −, drag to look around, and tap a castle to see how far it is. Show the way points the arrow there.',
   ] },
-  { v: '0.6.281', title: 'Facts in your language', items: [
+  { v: '0.6.281', date: '2026-12-10', kind: 'better', themes: ['learning', 'settings'], title: 'Facts in your language', items: [
     'Bird, tree and bush facts follow your language once they are translated',
     "What the castle's people say follows your language too",
   ] },
-  { v: '0.6.280', title: 'See the dungeon you are in', items: [
+  { v: '0.6.280', date: '2026-12-10', kind: 'better', themes: ['quests'], title: 'See the dungeon you are in', items: [
     'Inside a dungeon, the Quests tab now starts with the dungeon you are in: its floor, how far you are through the run, your time, the room\'s goal and Walk out. Its row in the list says You are here.',
   ] },
-  { v: '0.6.279', title: 'A website that is easier to find', items: [
+  { v: '0.6.279', date: '2026-12-10', kind: 'better', themes: ['website'], title: 'A website that is easier to find', items: [
     'Small changes behind the scenes: the game plays the same.',
   ], web: [
     'Every website page has its own clear title and description for search engines, and the site map says when each page last changed.',
     'The website counts visits without cookies and never in the game, the app or the signed-in parent pages. Browsers that ask not to be tracked are not counted.',
   ] },
-  { v: '0.6.278', title: 'Castle chats and Mirelo speak your language', items: [
+  { v: '0.6.278', date: '2026-12-10', kind: 'better', themes: ['creatures', 'settings'], title: 'Castle chats and Mirelo speak your language', items: [
     'When French or Spanish is on, castle staff and Teacher Mirelo answer in your language.',
   ] },
-  { v: '0.6.277', title: 'French names in the world', items: ['With French on, the things you pick up and the birds and trees you tap will also show their French name. Tap the speaker button to hear it. French comes once the game turns it on.'] },
-  { v: '0.6.276', title: 'Behind the scenes', items: [
+  { v: '0.6.277', date: '2026-12-10', kind: 'new', themes: ['learning'], big: true, title: 'French names in the world', items: ['With French on, the things you pick up and the birds and trees you tap will also show their French name. Tap the speaker button to hear it. French comes once the game turns it on.'] },
+  { v: '0.6.276', date: '2026-12-10', kind: 'better', themes: ['website'], title: 'Behind the scenes', items: [
     'Behind the scenes: a small change to the owner\'s charts on the website.',
   ] },
-  { v: '0.6.275', title: 'More music in the app', items: ['The Android app now gets the new music too: two pieces come with the app, and the others download while you play.'] },
-  { v: '0.6.274', title: 'Choose what quiz friends teach', items: [
+  { v: '0.6.275', date: '2026-12-10', kind: 'better', themes: ['settings'], title: 'More music in the app', items: ['The Android app now gets the new music too: two pieces come with the app, and the others download while you play.'] },
+  { v: '0.6.274', date: '2026-12-10', kind: 'new', themes: ['learning', 'grownups'], big: true, title: 'Choose what quiz friends teach', items: [
     'Grown-ups can now choose what quiz friends teach each child: maths, English words, or both. Ask a grown-up to look in Settings, For grown-ups, Learning.',
     'French lessons with quiz friends are ready behind the scenes, with pictures, letter tiles and a French voice. They come once the game turns them on.',
   ], web: [
     'Grown-ups: a new sign-up step, What would you like to teach?, and switches for each child in Learning on the parents page, with this week\'s numbers.',
   ] },
-  { v: '0.6.273', title: 'Ready for more languages', items: [
+  { v: '0.6.273', date: '2026-12-10', kind: 'better', themes: ['settings'], title: 'Ready for more languages', items: [
     'The last words in the game that were still written in a way that could not be translated are ready for French and Spanish (they stay in English until those languages are turned on).',
     'Fixed: a Gem Jar goal saved without its place now says where the thing is sold again.',
   ] },
-  { v: '0.6.272', title: 'More music', items: [
+  { v: '0.6.272', date: '2026-12-10', kind: 'new', themes: ['settings'], title: 'More music', items: [
     'More music! Eight classical pieces and six playful tunes now take turns while you play. Grown-ups can choose which kinds play.',
     'New pieces download while you play and stay on your device, so they play again without a connection. Their names are in the credits in Settings.',
   ] },
-  { v: '0.6.271', title: 'Teacher Mirelo', items: [
+  { v: '0.6.271', date: '2026-12-10', kind: 'new', themes: ['learning'], big: true, title: 'Teacher Mirelo', items: [
     'Teacher Mirelo: if your family has talks with Mirelo, he talks you through words and maths puzzles made from your own adventures. Tap to answer, ask why, or make it harder!',
   ] },
-  { v: '0.6.270', title: 'Behind the scenes for grown-ups', items: [
+  { v: '0.6.270', date: '2026-12-10', kind: 'better', themes: ['grownups'], title: 'Behind the scenes for grown-ups', items: [
     'Behind the scenes: a new part for grown-ups in For grown-ups.',
   ], web: [
     'Grown-ups: Membership on the parents page shows your plan, when it renews, your card and invoices. Move up or down, or cancel, with a short reason to pick and no text to type. A move down or a cancel starts at the end of the time you paid for, and you can undo it until then.',
   ] },
-  { v: '0.6.269', title: 'Packages on every device', items: [
+  { v: '0.6.269', date: '2026-12-10', kind: 'better', themes: ['grownups'], title: 'Packages on every device', items: [
     'Packages a grown-up has now show in the parent area on every device signed in with the same account.',
   ] },
-  { v: '0.6.268', title: 'Behind the scenes for grown-ups', items: [
+  { v: '0.6.268', date: '2026-12-10', kind: 'better', themes: ['grownups', 'website'], title: 'Behind the scenes for grown-ups', items: [
     'Behind the scenes: the last sign-up step on the parents website shows more.',
   ], web: [
     "Grown-ups: the last sign-up step, You're all set, now sums up your plan and when it renews, your limit for real money, each child with their gems a day, and where your receipt is. It also has Get the Android app.",
   ] },
-  { v: '0.6.267', title: 'Language, part 4', items: [
+  { v: '0.6.267', date: '2026-12-10', kind: 'better', themes: ['grownups', 'settings'], title: 'Language, part 4', items: [
     'For grown-ups: the words in the parent area, purchases and Delete my data are checked by a person before French or Spanish is turned on.',
   ] },
-  { v: '0.6.266', title: 'Language, part 3', items: [
+  { v: '0.6.266', date: '2026-12-10', kind: 'better', themes: ['settings'], title: 'Language, part 3', items: [
     'Almost every line in the game can now be translated: shops, trading, quests, quizzes, puzzles, the bag and more. The game stays in English until French and Spanish are turned on.',
   ] },
-  { v: '0.6.265', title: 'Quiz levels up to 150', items: [
+  { v: '0.6.265', date: '2026-12-10', kind: 'new', themes: ['learning'], big: true, title: 'Quiz levels up to 150', items: [
     'Quiz friends now go up to level 150, with equations, percentages and really long words for older players.',
     'From level 101 there are negative numbers, decimals, percentages, ratios, equations, powers and roots. Long words of 9 to 14 letters come with a clue to their meaning, and a Read to me button can say the question aloud.',
     'Grown-ups can choose two new ranges in Learning level: Levels 101 to 120 and Levels 121 to 150.',
   ] },
-  { v: '0.6.264', title: 'Language, part 2', items: [
+  { v: '0.6.264', date: '2026-12-10', kind: 'better', themes: ['settings'], title: 'Language, part 2', items: [
     'More of the game is ready for French and Spanish: castle folk, puzzles, missions, Vital\'s first adventure, bird and snow facts and many more. The game stays in English until French and Spanish are turned on.',
   ] },
-  { v: '0.6.263', title: 'Language', items: [
+  { v: '0.6.263', date: '2026-12-10', kind: 'new', themes: ['settings'], title: 'Language', items: [
     'Settings has a new row: Language · Langue · Idioma. The game will speak English, French and Spanish. For now it is in English: French and Spanish come once every word has been checked.',
     'The game picks its language from your device. It never uses where you are.',
   ] },
-  { v: '0.6.262', title: 'Play time', items: [
+  { v: '0.6.262', date: '2026-12-10', kind: 'new', themes: ['grownups'], title: 'Play time', items: [
     'For grown-ups: Play time. Choose how many minutes a day your child can play, the same every day, weekdays and weekends, or each day of the week, and a bedtime. It is off until you turn it on.',
     'When time is nearly up, a note says 5 minutes and 1 minute are left. Then Mirelo says good night, the game is saved, and a card shows what you did today.',
   ] },
-  { v: '0.6.261', title: 'Falling bridge stars', items: [
+  { v: '0.6.261', date: '2026-12-10', kind: 'better', themes: ['quests'], title: 'Falling bridge stars', items: [
     'Falling bridge: on easier floors every row now shows its star, all the way to the gate. On harder floors the stars show the pattern once, and the sign says it repeats to the gate.',
   ], web: ['The website now shows the game as it looks today, with the new 3D heroes, castles and the Blacksmith.'] },
-  { v: '0.6.260', title: 'Falling bridge fix', items: [
+  { v: '0.6.260', date: '2026-12-10', kind: 'fixed', themes: ['quests'], title: 'Falling bridge fix', items: [
     'Falling bridge: you can now step sideways along a row you have already crossed, so you can walk to the next block of the pattern. The sign also says the pattern starts again all the way to the gate.',
   ] },
-  { v: '0.6.259', title: 'Getting ready for Google Play', items: [
+  { v: '0.6.259', date: '2026-12-10', kind: 'better', themes: ['website'], title: 'Getting ready for Google Play', items: [
     'Behind the scenes: the game is getting ready for an open test on Google Play, before the full launch.',
   ] },
-  { v: '0.6.258', title: 'Castle towns', items: [
+  { v: '0.6.258', date: '2026-12-10', kind: 'new', themes: ['world'], big: true, title: 'Castle towns', items: [
     'New worlds: castles now have towns outside their gates, with houses, a windmill and workshops. Great castles are more common too.',
     'Meet the townsfolk: the miller, the woodcutter, the potter, the candle-maker and the weaver. Help them carry logs or bring flour to the baker!',
   ] },
-  { v: '0.6.257', title: 'Castle chats', items: [
+  { v: '0.6.257', date: '2026-12-10', kind: 'new', themes: ['creatures', 'grownups'], big: true, title: 'Castle chats', items: [
     'If a grown-up turns on Castle chats, you can ask the castle folk questions! Tap someone, then pick a question, and they answer in their own way.',
     'You get a few chats every day. When they are used up, you can ask a grown-up for more.',
   ], web: ['Grown-ups can now let castle folk answer questions: pick a question, get an answer. Off until a grown-up turns it on.'] },
-  { v: '0.6.256', title: 'New castle stories every week', items: [
+  { v: '0.6.256', date: '2026-12-10', kind: 'new', themes: ['creatures'], big: true, title: 'New castle stories every week', items: [
     'The castle folk have new stories every week! A lost hawk, a surprise feast, a new tune: see today\'s story when you tap someone.',
   ] },
-  { v: '0.6.255', title: 'Rafts', items: [
+  { v: '0.6.255', date: '2026-12-10', kind: 'new', themes: ['travel'], big: true, title: 'Rafts', items: [
     'Rafts! Build one from wood or get one from the Boat maker, then paddle out and find the floating crates.',
     'Build a raft from 8 Wood in your bag, or get one for gems from Wenna the Boat maker in any castle. Tap the water to launch it and paddle with the stick.',
     'Ducks follow you in a line, and every big lake has a floating crate each day. Fell in? Tap Back to raft.',
     'In a shared world, tap a friend\'s raft to ride along.',
   ] },
-  { v: '0.6.254', title: 'Castles come alive', items: [
+  { v: '0.6.254', date: '2026-12-10', kind: 'new', themes: ['world'], big: true, title: 'Castles come alive', items: [
     'Castles have come alive: a kitchen, a bread oven, a smithy with sparks, a stable with horses, a training yard, chickens, a cat, dogs and a hawk.',
     'Restore a castle and new castle folk move in. Slow device? Settings, Castle detail, Light.',
   ] },
-  { v: '0.6.253', title: 'Castle folk', items: [
+  { v: '0.6.253', date: '2026-12-10', kind: 'new', themes: ['creatures'], big: true, title: 'Castle folk', items: [
     'Castles are full of people: guards, cooks, grooms, hunters, the lord and lady and more, each with a name and a job.',
     'They follow a castle day: work, a meal in the great hall at midday, an evening feast and bed. A bell rings as the day moves on.',
     'Tap someone to meet them. Help with a chore once a day for 5 gems, and they will remember you.',
   ] },
-  { v: '0.6.252', title: 'Gentle weather', items: [
+  { v: '0.6.252', date: '2026-12-10', kind: 'new', themes: ['world'], big: true, title: 'Gentle weather', items: [
     'Gentle weather: rain showers, falling snow and rainbows. Ask Mirelo what he thinks of it!',
     'Rain falls over the green lands and snow in the cold north. The desert stays dry, and you stay dry indoors and in caves. Rain never hurts or slows you.',
   ] },
-  { v: '0.6.251', title: 'Behind the scenes', items: [
+  { v: '0.6.251', date: '2026-12-10', kind: 'better', themes: ['quests'], title: 'Behind the scenes', items: [
     'Two of the game\'s automatic checks (errands and dungeons) work again, so changes to them are tested before they reach you.',
   ] },
-  { v: '0.6.244', title: 'A light below from the first moment', items: [
+  { v: '0.6.244', date: '2026-12-10', kind: 'fixed', themes: ['quests'], title: 'A light below from the first moment', items: [
     'Going down into a dungeon, your lamp now shines from the very first moment, and stays on while a card is open.',
   ] },
-  { v: '0.6.243', title: 'Pets love long walks', items: [
+  { v: '0.6.243', date: '2026-12-10', kind: 'new', themes: ['creatures', 'gems'], big: true, title: 'Pets love long walks', items: [
     'Pets love long walks: every 5 km you travel together, your pet finds you a gem.',
     "See how far you have walked together on your pet's card in My looks. Walking, running, swimming and paddling count; airships, gliding and dungeons don't.",
   ] },
-  { v: '0.6.242', title: 'Quests after changing worlds', items: [
+  { v: '0.6.242', date: '2026-12-09', kind: 'fixed', themes: ['quests', 'together'], title: 'Quests after changing worlds', items: [
     'After you change worlds, errands, dungeon quests, trading posts, sellers and humstones all belong to the world you are in. An errand you took in another world waits until you go back there.',
   ] },
-  { v: '0.6.241', title: 'Smaller fact cards on phones', items: [
+  { v: '0.6.241', date: '2026-12-09', kind: 'better', themes: ['learning'], title: 'Smaller fact cards on phones', items: [
     'On a phone, the card that opens when you tap a tree, bush, bird or snow thing is now small: a short strip above your controls, with a smaller picture and smaller words, so you can still see the game.',
   ] },
-  { v: '0.6.240', title: 'Catapult ranges after changing worlds', items: [
+  { v: '0.6.240', date: '2026-12-09', kind: 'fixed', themes: ['quests'], title: 'Catapult ranges after changing worlds', items: [
     'After you changed worlds, the arrow for Catapult practice could lead to a range from the world you just left. Now it leads to a range in the world you are in, and that range is there.',
   ] },
-  { v: '0.6.239', title: 'Back where you were', items: [
+  { v: '0.6.239', date: '2026-12-09', kind: 'better', themes: ['together'], title: 'Back where you were', items: [
     'When you hop between shared worlds, you now come back to the spot where you were in each world, not the start.',
   ] },
-  { v: '0.6.238', title: 'The arrow stays on your quest', items: [
+  { v: '0.6.238', date: '2026-12-09', kind: 'fixed', themes: ['quests'], title: 'The arrow stays on your quest', items: [
     'When you follow a quest, like Catapult practice, the arrow now stays on it. Vital\'s tip to visit a market seller no longer pulls the arrow away.',
   ] },
-  { v: '0.6.237', title: 'The version on screen', items: [
+  { v: '0.6.237', date: '2026-12-09', kind: 'better', themes: ['settings'], title: 'The version on screen', items: [
     'The line in the upper left corner now shows the game version (like v0.6.237) after your gems and bag, so every picture of the game tells which version it is. How many players are in a world is in the Worlds tab.',
   ] },
-  { v: '0.6.236', title: 'Your game remembers you', items: [
+  { v: '0.6.236', date: '2026-12-09', kind: 'fixed', themes: ['settings'], title: 'Your game remembers you', items: [
     'Your game now remembers who you are each time it starts: the age question, your own world, your friends and the Keeper\'s chest stay with you.',
   ] },
-  { v: '0.6.235', title: 'Easier to see in the dungeons on phones', items: [
+  { v: '0.6.235', date: '2026-12-09', kind: 'better', themes: ['quests'], title: 'Easier to see in the dungeons on phones', items: [
     'On a phone held upright, the camera in the dungeons now sits farther back and sees wider, so your hero no longer fills the screen.',
     'Pinch with two fingers to zoom in and out in the dungeons too.',
     'The help bubble takes less room on phones.',
   ] },
-  { v: '0.6.234', title: 'Every catapult range shows up', items: [
+  { v: '0.6.234', date: '2026-12-09', kind: 'fixed', themes: ['quests'], title: 'Every catapult range shows up', items: [
     'Some castles have no catapult range. Before, one of those could stop the ranges of the castles after it from appearing, so the arrow led to an empty field. Now every range appears.',
   ] },
-  { v: '0.6.233', title: 'You are here', items: [
+  { v: '0.6.233', date: '2026-12-09', kind: 'better', themes: ['together'], title: 'You are here', items: [
     'In the Worlds tab, the world you are in now says You are here instead of Join, so tapping it again no longer takes you on the same trip over and over.',
   ] },
-  { v: '0.6.232', title: 'Quicker world hopping', items: [
+  { v: '0.6.232', date: '2026-12-09', kind: 'better', themes: ['together'], title: 'Quicker world hopping', items: [
     'Hopping between worlds now asks the game server fewer questions, so you can hop more often without the gates getting busy.',
   ] },
-  { v: '0.6.231', title: 'Smoother world hopping', items: [
+  { v: '0.6.231', date: '2026-12-09', kind: 'fixed', themes: ['together'], title: 'Smoother world hopping', items: [
     'Hopping between worlds quickly no longer empties the Worlds tab: the worlds and your friends stay in the list.',
     'If the gates are busy, the game says so. Try again in a moment.',
   ] },
-  { v: '0.6.230', title: 'Who the game is for', items: [
+  { v: '0.6.230', date: '2026-12-09', kind: 'better', themes: ['website', 'grownups'], title: 'Who the game is for', items: [
     'Adventurers of Drenerics is for everyone aged 6 to 17 and their families. Same safe rules for every player.',
   ] },
-  { v: '0.6.229', title: 'Answer the age question again', items: [
+  { v: '0.6.229', date: '2026-12-09', kind: 'better', themes: ['grownups'], title: 'Answer the age question again', items: [
     'Tapped the wrong age? In Settings, tap Change next to Age question to answer again (twice at most). After that, a grown-up can change it with the PIN.',
   ] },
-  { v: '0.6.228', title: 'Monsters give you room', items: [
+  { v: '0.6.228', date: '2026-12-09', kind: 'better', themes: ['creatures'], title: 'Monsters give you room', items: [
     'Monsters no longer pile up on you or on each other. Each one keeps a little space.',
     'A monster that follows you gets bored after a while and walks off to wander somewhere else.',
   ] },
-  { v: '0.6.227', title: 'Catapults on wooden decks', items: [
+  { v: '0.6.227', date: '2026-12-09', kind: 'better', themes: ['quests'], title: 'Catapults on wooden decks', items: [
     'Where the ground is bumpy, a catapult now stands level on a wooden deck, instead of half sunk into the ground.',
   ] },
-  { v: '0.6.226', title: 'A grown-up can fix the age answer', items: [
+  { v: '0.6.226', date: '2026-12-09', kind: 'new', themes: ['grownups'], title: 'A grown-up can fix the age answer', items: [
     'Tapped the wrong age? Tap "A grown-up is here" in the Worlds tab: after the grown-up PIN, a grown-up can turn Open worlds, Dreneric worlds and Friends on, or ask the question again.',
     'The Dreneric and Open worlds stay in the list while they are off, so you can see them.',
   ] },
-  { v: '0.6.225', title: 'Targets stay on flat ground', items: [
+  { v: '0.6.225', date: '2026-12-09', kind: 'fixed', themes: ['quests'], title: 'Targets stay on flat ground', items: [
     'A rock or cannonball that lands on your own target ring no longer digs a hole there, so the ring stays flat and in its place.',
   ] },
-  { v: '0.6.224', title: 'Your world is yours', items: [
+  { v: '0.6.224', date: '2026-12-09', kind: 'new', themes: ['together', 'grownups'], title: 'Your world is yours', items: [
     'Only the hero who made a world can save it. Friends who visit can build with you, and your world keeps what they build while you play there too.',
     'Your world code lets friends in to play. It can never be used to change your saved world.',
   ] },
-  { v: '0.6.223', title: 'Playing with others: a grown-up decides', items: [
+  { v: '0.6.223', date: '2026-12-09', kind: 'better', themes: ['grownups', 'together'], title: 'Playing with others: a grown-up decides', items: [
     'Open worlds, Dreneric worlds and Friends now start off until a grown-up turns them on.',
     'The first time you try them, the game asks if you are under 13 or 13 or older. Your answer stays on your device.',
   ] },
-  { v: '0.6.222', title: 'Catapults hit harder', items: [
+  { v: '0.6.222', date: '2026-12-09', kind: 'new', themes: ['quests', 'world'], big: true, title: 'Catapults hit harder', items: [
     'Catapults hit harder: rocks, cannonballs and fireballs now knock trees down and dig holes. Collect what pops out!',
     'Hit the same spot again to dig deeper.',
     'Aiming is finer too, one degree at a time: drag slowly, or tap the minus and plus buttons.',
   ] },
-  { v: '0.6.221', title: 'A new icon', items: [
+  { v: '0.6.221', date: '2026-12-09', kind: 'new', themes: ['website'], title: 'A new icon', items: [
     "New look for the game's icon: your 3D hero, magic wand raised, under a sunny sky.",
   ] },
-  { v: '0.6.220', title: 'Friends', items: [
+  { v: '0.6.220', date: '2026-12-09', kind: 'new', themes: ['together'], big: true, title: 'Friends', items: [
     "Add friends! See when they're online and what they're up to, and join or invite them with one tap. No chat, just play.",
     'Tap Add friend next to a player in the same world. When they tap Accept in their Worlds tab, you are friends.',
     'Your friends come first in the Worlds tab. Tap Offline next to Show me as to play without friends seeing you.',
   ] },
-  { v: '0.6.219', title: 'Faster Android updates', items: [
+  { v: '0.6.219', date: '2026-12-09', kind: 'better', themes: ['settings'], title: 'Faster Android updates', items: [
     'Updates now reach Android players faster, a few at a time to keep everything working.',
   ] },
-  { v: '0.6.218', title: 'New Worlds and My World tabs', items: [
+  { v: '0.6.218', date: '2026-12-09', kind: 'new', themes: ['together'], big: true, title: 'New Worlds and My World tabs', items: [
     'New Worlds and My World tabs! Share your world with friends, join the four Dreneric worlds, and jump into listed worlds with one tap.',
     'When you make a new world, choose who can join: Just me, Private (friends with your code) or Open world (everyone can see it).',
     'Someone not being kind in your world? Tap Send home next to their name in My World.',
   ], web: [
     'Grown-ups: four new switches in Limits and safety (Join other worlds, Join Open worlds, Share my child\'s world, Let my child make an Open world), all On to start, and Your child\'s world now in the parent portal.',
   ] },
-  { v: '0.6.217', title: 'Lighter playing together', items: [
+  { v: '0.6.217', date: '2026-12-09', kind: 'better', themes: ['together'], title: 'Lighter playing together', items: [
     'Behind the scenes: in a shared world, heroes now tell each other where they are only while they move, so more friends can play at once.',
   ] },
-  { v: '0.6.216', title: 'A shorter button for grown-ups', items: [
+  { v: '0.6.216', date: '2026-12-09', kind: 'better', themes: ['grownups', 'website'], title: 'A shorter button for grown-ups', items: [
     'Behind the scenes: a tidier sign-up card on the parents website.',
   ], web: [
     'Grown-ups: the sign-up card on the parents page now has one short button, Sign up, under its heading.',
   ] },
-  { v: '0.6.215', title: 'Two-step sign-in is your choice', items: [
+  { v: '0.6.215', date: '2026-12-09', kind: 'better', themes: ['grownups'], title: 'Two-step sign-in is your choice', items: [
     'Grown-ups: making a parent account no longer asks for a second sign-in step. You can turn on two-step sign-in any time in Account, Sign-in and security.'] },
-  { v: '0.6.214', title: 'Make your hero fits the screen', items: [
+  { v: '0.6.214', date: '2026-12-09', kind: 'better', themes: ['heroes'], title: 'Make your hero fits the screen', items: [
     'Make your hero, at the start of a new game, uses the whole width of a computer or tablet screen again: the choices beside your hero are no longer squeezed into a narrow strip.'] },
-  { v: '0.6.213', title: 'A simpler parents page', items: [
+  { v: '0.6.213', date: '2026-12-08', kind: 'better', themes: ['grownups', 'website'], title: 'A simpler parents page', items: [
     'Grown-ups: dreneric.com/parents now offers one thing, Make a free parent account. To sign in, tap Sign in at the top.',
     'Grown-ups: when you make a parent account, setting up your second step is now the last step, just before You are all set.'] },
-  { v: '0.6.212', title: 'Sign-in emails with a code', items: [
+  { v: '0.6.212', date: '2026-12-08', kind: 'better', themes: ['grownups'], title: 'Sign-in emails with a code', items: [
     'Grown-ups: the sign-in email for dreneric.com now holds the 6-digit code the page asks for. Before, it held only a link.'] },
-  { v: '0.6.211', title: 'No waiting while you set up 2-step sign-in', items: [
+  { v: '0.6.211', date: '2026-12-08', kind: 'fixed', themes: ['grownups'], title: 'No waiting while you set up 2-step sign-in', items: [
     'Grown-ups: while you set up the authenticator app for the parent portal, a wrong code no longer makes you wait before trying again.'] },
-  { v: '0.6.210', title: 'Easier 2-step sign-in set-up', items: [
+  { v: '0.6.210', date: '2026-12-08', kind: 'better', themes: ['grownups'], title: 'Easier 2-step sign-in set-up', items: [
     'Grown-ups: when you turn on the authenticator app for the parent portal, the page now checks your 6 numbers against the picture first. If they come from an older entry in your app, or your phone\'s clock is off, it says so, and that does not count as a wrong try.'] },
-  { v: '0.6.209', title: 'Behind the scenes for grown-ups', items: [
+  { v: '0.6.209', date: '2026-12-08', kind: 'better', themes: ['grownups', 'website'], title: 'Behind the scenes for grown-ups', items: [
     'Behind the scenes: the parents website gets a short tour for grown-ups.',
   ], web: [
     'Grown-ups: a short tour of your parent portal. Start it at the end of the sign-up steps, or any time in Account, Take the tour again. It shows each of the six parts and changes nothing.',
   ] },
-  { v: '0.6.208', title: 'Grown-ups can connect a game', items: [
+  { v: '0.6.208', date: '2026-12-08', kind: 'new', themes: ['grownups'], title: 'Grown-ups can connect a game', items: [
     'Grown-ups: a parent can now ask to connect this game from the parents website. The question shows only in For grown-ups, after the grown-up PIN, with the grown-up\'s first name. Say Yes only if you made the request.',
   ], web: [
     'Grown-ups: after making your parent account, connect your children by typing the user name from the game (Settings, Me), then say Yes on their device after your grown-up PIN. You can also do it later in the parent portal, Account, Your children.',
     'Grown-ups: the sign-up steps now let you choose how many gems your children can spend each day, and whether every purchase waits for your yes.',
   ] },
-  { v: '0.6.207', title: 'Turning on 2-step sign-in works', items: [
+  { v: '0.6.207', date: '2026-12-08', kind: 'fixed', themes: ['grownups'], title: 'Turning on 2-step sign-in works', items: [
     'Grown-ups: turning on the authenticator app for the parent portal works again. Before, the page could quietly start the set-up over with a new picture, so the code from your app was refused.'] },
-  { v: '0.6.206', title: 'Behind the scenes for grown-ups', items: [
+  { v: '0.6.206', date: '2026-12-08', kind: 'better', themes: ['grownups', 'website'], title: 'Behind the scenes for grown-ups', items: [
     'Behind the scenes: the parents website gets ready for grown-ups to support the game.',
   ], web: [
     'Grown-ups: the parents website is ready to take card, Google Pay and Apple Pay payments for a family plan, on Stripe\'s secure page, with a new sign-in and your own limit each time. It opens once payments are switched on.',
     'A new plan for the whole family is added.',
   ] },
-  { v: '0.6.205', title: 'The hut moves farther as you get better', items: [
+  { v: '0.6.205', date: '2026-12-08', kind: 'better', themes: ['quests'], title: 'The hut moves farther as you get better', items: [
     'The better you get at the catapult, the farther the practice hut moves when it is rebuilt: about 30 metres for a Learner, 38 at Steady and 45 at Sure Shot.'] },
-  { v: '0.6.204', title: 'The practice hut moves farther', items: [
+  { v: '0.6.204', date: '2026-12-08', kind: 'better', themes: ['quests'], title: 'The practice hut moves farther', items: [
     'A knocked-down practice hut is now rebuilt about 30 metres or more from where it stood, always on the range\'s own level ground, never up a hill.',
     'At a catapult, scroll the mouse wheel or pinch with two fingers to zoom out and see the whole field.'] },
-  { v: '0.6.203', title: 'Signing up as a parent', items: [
+  { v: '0.6.203', date: '2026-12-08', kind: 'new', themes: ['grownups'], title: 'Signing up as a parent', items: [
     'Grown-ups: making a parent account is now a few short steps at dreneric.com/parents, and the parent portal has a Support part showing your family\'s plan.',
   ] },
-  { v: '0.6.202', title: 'The practice hut moves', items: [
+  { v: '0.6.202', date: '2026-12-08', kind: 'better', themes: ['quests'], title: 'The practice hut moves', items: [
     'When the practice hut is knocked down, the castle folk build it again somewhere new, far from where it was.',
     'Come back to a range later and the hut may be in a new place.'] },
-  { v: '0.6.201', title: 'Catapult practice starts right at the catapult', items: [
+  { v: '0.6.201', date: '2026-12-08', kind: 'better', themes: ['quests'], title: 'Catapult practice starts right at the catapult', items: [
     'Follow Catapult practice to a range and you step up to the catapult by yourself, ready to throw. The arrow goes away once you are there.',
     'Once you have thrown at a range, Catapult practice stays your quest there until it is done, so the arrow no longer sends you far away.'] },
-  { v: '0.6.200', title: 'A smaller Quests panel on computers', items: [
+  { v: '0.6.200', date: '2026-12-08', kind: 'better', themes: ['settings', 'quests'], title: 'A smaller Quests panel on computers', items: [
     'On a computer, the Activity log and Quests panel is smaller, so it no longer covers a third of the game.',
     'On a tablet or phone, the top of the panel, with its tabs and X, always stays on the screen.',
     'Tap or click outside the Activity log or Quests panel to close it, like the other menus.'] },
-  { v: '0.6.199', title: 'A page for parents', items: [
+  { v: '0.6.199', date: '2026-12-08', kind: 'new', themes: ['grownups', 'website'], title: 'A page for parents', items: [
     'Grown-ups: dreneric.com/parents now shows how the game keeps children safe, an example of your child\'s learning card and everything the parent portal can do.',
   ] },
-  { v: '0.6.198', title: 'No more getting stuck in the ground', items: [
+  { v: '0.6.198', date: '2026-12-08', kind: 'fixed', themes: ['quests'], title: 'No more getting stuck in the ground', items: [
     'Fixed: stepping up to some catapults could put your hero inside the ground, stuck with only the helmet showing.',
     'If a hero ever ends up inside blocks, the game now lifts them out onto the ground.'] },
-  { v: '0.6.197', title: 'Yards and miles in the US', items: [
+  { v: '0.6.197', date: '2026-12-08', kind: 'better', themes: ['settings'], title: 'Yards and miles in the US', items: [
     'In the US, how far things are now shows in yards and miles (and heights in feet). Everywhere else it stays metres and km.',
     'New in Settings: Units. Pick Automatic, Metres and km, or Yards and miles.'] },
-  { v: '0.6.196', title: 'A fresh look for the parent portal', items: [
+  { v: '0.6.196', date: '2026-12-08', kind: 'better', themes: ['grownups'], title: 'A fresh look for the parent portal', items: [
     'Grown-ups: the parent portal has a fresh look, and Home now shows each child at a glance: levels, quiz answers, badges and gems.'] },
-  { v: '0.6.195', title: 'Catapult ranges at every castle', items: [
+  { v: '0.6.195', date: '2026-12-08', kind: 'new', themes: ['quests'], big: true, title: 'Catapult ranges at every castle', items: [
     'New: catapult ranges at every castle! Throw pumpkins, rocks, fireballs and cannonballs, knock down the practice hut, learn how throws fly, and earn Fire Boots.',
     'The castle folk practise there for fun, cheer when they hit and give you a tip when you miss.',
     'Catapult practice on the Quests tab: hit a few targets for Fire Boots until midnight, and four new catapult badges.'] },
-  { v: '0.6.194', title: 'Real gears in the gears room', items: [
+  { v: '0.6.194', date: '2026-12-08', kind: 'better', themes: ['quests'], title: 'Real gears in the gears room', items: [
     'The gears room now has real gears that turn and fit together, instead of signs.',
     'Tap the box of small gears or the box of big gears to put one in the gap. Tap a gear in the row to take it out again.',
     'The green arrow round the door wheel shows which way it must turn. If it turns the other way, the arrow goes red.'] },
-  { v: '0.6.193', title: 'The quest arrow stays on your humstone', items: [
+  { v: '0.6.193', date: '2026-12-08', kind: 'better', themes: ['quests'], title: 'The quest arrow stays on your humstone', items: [
     'When you follow a quest and reach its humstone, the humstone\'s card now opens by itself. Before, the arrow could jump to an errand far away.',
     'At the end of a quest\'s dungeon, the card now says "Quest done" with the quest\'s name.'] },
-  { v: '0.6.192', title: 'Your looks on your 3D hero', items: [
+  { v: '0.6.192', date: '2026-12-08', kind: 'new', themes: ['heroes'], title: 'Your looks on your 3D hero', items: [
     'Capes, hats, the leaf hat, sky goggles, the brass backpack and the Winter scarf now show on your 3D hero, not only in My looks.',
     'A hat you wear goes on in place of your outfit\'s hat or helmet, and a cape in place of its cape. Take them off and your outfit\'s own come back.'] },
-  { v: '0.6.191', title: 'The last five puzzle rooms', items: [
+  { v: '0.6.191', date: '2026-12-08', kind: 'new', themes: ['quests'], title: 'The last five puzzle rooms', items: [
     'Block climb: push the wooden blocks onto the marks to build a stair up to the ledge.',
     'Falling bridge: the glowing blocks show a pattern. Keep to it, or the block drops and you start the bridge again.',
     'Three new rooms for friends playing together: hold the gate for each other, a split clue where each of you sees half, and twin rune boards finished at the same time.'] },
-  { v: '0.6.190', title: 'Double jump', items: [
+  { v: '0.6.190', date: '2026-12-08', kind: 'new', themes: ['travel'], big: true, title: 'Double jump', items: [
     'New: double jump! Jump again in the air to climb up 2 blocks. Watch out: monsters have learned to climb too.',
     'Monsters follow you for a little while when you come close, and look for the easy way up. Climb 3 blocks high and you are safe. They still never hurt you.',
     'In the dungeons, low walls, statues and the lava rooms are a little taller and longer, so every puzzle still has to be solved.'] },
-  { v: '0.6.189', title: 'Winter Lights', items: [
+  { v: '0.6.189', date: '2026-12-08', kind: 'new', themes: ['world', 'quests'], big: true, title: 'Winter Lights', items: [
     'Winter Lights is here! Find one hidden lantern every day and light it. Light 10 for a badge and a cosy scarf.',
     'From 18 December to 7 January, every year: snow on the castle roofs, lanterns on the walls, trading posts and sky harbours, and 10 gems for each lantern you light.'] },
-  { v: '0.6.188', title: 'Fifteen more puzzle rooms', items: [
+  { v: '0.6.188', date: '2026-12-08', kind: 'new', themes: ['quests'], title: 'Fifteen more puzzle rooms', items: [
     'Fifteen new kinds of dungeon room: jigsaws, spot the difference, bell tunes, sorting rooms, power paths, light switches, water tanks, ice floors, gears, sliding blocks, pipes, pattern copies, shadow shapes, coded cart paths and map reading.',
     'In a bell room, tap Listen to hear the tune, then ring it back.',
     'The stones and lamps in puzzle rooms now read left to right as you walk in.'] },
-  { v: '0.6.187', title: 'Ten new puzzle rooms', items: [
+  { v: '0.6.187', date: '2026-12-07', kind: 'new', themes: ['quests'], big: true, title: 'Ten new puzzle rooms', items: [
     'Ten new kinds of dungeon room: symbol codes, counting rooms, colour codes, colour mixing, memory tiles, logic grids, fraction rings, times-table doors, exact change and letter runes.',
     'Sums, fractions and coins follow your own maths level, and letter rooms your reading level.'] },
-  { v: '0.6.186', title: 'Dungeon monsters fight like the others', items: [
+  { v: '0.6.186', date: '2026-12-07', kind: 'fixed', themes: ['quests', 'creatures'], title: 'Dungeon monsters fight like the others', items: [
     'Fixed: in the dungeons, a monster\'s life bar now sits just over its head, like the monsters up in the world (it floated high above a wrong note).',
     'Monsters in the dungeons now turn, bounce and squash when you hit them, just like the monsters up in the world.'] },
-  { v: '0.6.185', title: 'Calmer turning and Tap to go', items: [
+  { v: '0.6.185', date: '2026-12-07', kind: 'better', themes: ['settings'], title: 'Calmer turning and Tap to go', items: [
     'Turning the view with a mouse is calmer now, like other block games. Settings has a slider for turning with the mouse and one for turning with a finger.',
     'New in Settings: Tap to go, for younger players. Tap the ground and your hero walks there. It is off until you turn it on.'] },
-  { v: '0.6.184', title: 'Fight without a sword', items: [
+  { v: '0.6.184', date: '2026-12-07', kind: 'new', themes: ['creatures'], title: 'Fight without a sword', items: [
     'No sword? You can still fight! Tap a close monster to hit it with your pickaxe or with your hands, up in the world and in the dungeons.',
     'A sword is still best: the pickaxe and your hands hit softer and slower.'] },
-  { v: '0.6.183', title: 'First dive', items: [
+  { v: '0.6.183', date: '2026-12-07', kind: 'new', themes: ['quests'], big: true, title: 'First dive', items: [
     'New: First dive! Vital and Dunna show you your first dungeon, step by step. Already know how? Skip it.',
     'Find it at the top of the Quests tab. It is two short floors, uses none of your tries, and gives the First dive badge.'] },
-  { v: '0.6.182', title: 'Watching cloud save sizes', items: [
+  { v: '0.6.182', date: '2026-12-06', kind: 'better', themes: ['grownups'], title: 'Watching cloud save sizes', items: [
     'Behind the scenes: we now get a note when a cloud save comes close to its size limit, so we can make room before it fills up.'] },
-  { v: '0.6.181', title: 'Cloud saves for big games, and tidier questions', items: [
+  { v: '0.6.181', date: '2026-12-06', kind: 'fixed', themes: ['grownups'], title: 'Cloud saves for big games, and tidier questions', items: [
     'Grown-ups: big games now fit in the cloud save. Before, a game with a lot of building was refused.',
     'Questions like Replace the cloud save? now open in the game\'s own box, with an X, instead of the browser\'s pop-up.',
     'Grown-ups: the parent portal now says you are already signed in when it asks for its second step, and the picture to scan for an authenticator app shows properly.'] },
-  { v: '0.6.180', title: 'A tidier dungeon screen', items: [
+  { v: '0.6.180', date: '2026-12-06', kind: 'better', themes: ['quests'], title: 'A tidier dungeon screen', items: [
     'In the dungeons, the menu is now a small row of hearts under Recent (top left on a phone). Tap it to open Bag, Undo, Reset room and Walk out.',
     'In the coloured tiles room, you can now see the tiles, and the sign with the rule hangs above the far door.',
     'On the Quests tab, the quest you are following has a Stop button, and Today\'s 3 is now called Today\'s quests.',
     'Leaderboards close with the X or a tap outside, like the other menus.',
   ] },
-  { v: '0.6.179', title: 'Your hero appears without the old look first', items: [
+  { v: '0.6.179', date: '2026-12-06', kind: 'fixed', themes: ['heroes'], title: 'Your hero appears without the old look first', items: [
     'When the game opens, your hero no longer shows the old block look for a moment before the new hero appears.',
   ] },
-  { v: '0.6.178', title: 'The quest arrow leads where you chose', items: [
+  { v: '0.6.178', date: '2026-12-06', kind: 'fixed', themes: ['quests'], title: 'The quest arrow leads where you chose', items: [
     'When you tap Go on a quest, the arrow now leads only to that quest\'s humstone and says Humstone. Before, it could lead to an errand instead.',
     'The quest you are following shows Following on the Quests tab.',
     'An arrow to someone in a castle now points at them, not at the castle roof.',
   ] },
-  { v: '0.6.177', title: 'A steady camera in the dungeons', items: [
+  { v: '0.6.177', date: '2026-12-06', kind: 'fixed', themes: ['quests'], title: 'A steady camera in the dungeons', items: [
     'In the dungeons, the camera no longer shakes when you turn beside a wall.',
     'On the balance scale, the stones you put on now sit on the other pan, so they no longer cover the number to match.',
   ] },
-  { v: '0.6.176', title: 'A smaller dungeon menu on phones', items: [
+  { v: '0.6.176', date: '2026-12-05', kind: 'better', themes: ['quests'], title: 'A smaller dungeon menu on phones', items: [
     'On a phone, the dungeon menu is now a small strip in the top corner with your hearts and the room\'s goal, so you can see your hero and the room.',
     'Tap the strip to open the full menu with Bag, Undo, Reset room and Walk out. Tap it again to close it. When a hint is ready, the little arrow glows.',
   ] },
-  { v: '0.6.175', title: 'The Underhum got a new look', items: [
+  { v: '0.6.175', date: '2026-12-05', kind: 'new', themes: ['quests'], big: true, title: 'The Underhum got a new look', items: [
     'The Underhum got a new look: mines, torch-lit halls, glowing runes, crystal caves, floating stones and lava vaults.',
     'Torches, lanterns, crystals and lava light up the rooms around them. On Gentle, everything is brighter and friendlier.',
   ] },
-  { v: '0.6.174', title: 'Calmer mouse', items: [
+  { v: '0.6.174', date: '2026-12-05', kind: 'better', themes: ['settings'], title: 'Calmer mouse', items: [
     'On a computer, turning the camera with the mouse is slower and steadier. Phones and tablets feel the same as before.',
   ] },
-  { v: '0.6.173', title: 'Arrow lock count and signs', items: [
+  { v: '0.6.173', date: '2026-12-05', kind: 'fixed', themes: ['quests'], title: 'Arrow lock count and signs', items: [
     'When a dungeon run carries on after the game was closed, the game notes it with your other play records.',
     'The arrow lock shows how many arrows you have put in (like 2 of 3).',
     'Signs on a dungeon room\'s far wall hang above the door, not in front of it.',
   ] },
-  { v: '0.6.172', title: 'The same hero in the dungeons', items: [
+  { v: '0.6.172', date: '2026-12-05', kind: 'better', themes: ['quests', 'creatures'], title: 'The same hero in the dungeons', items: [
     'In the dungeons you fight and cast spells just as up in the world: hold on a monster with a sword, or use Fireball. Monsters show their health bar. Digging and building stay up in the world.',
     'Close the game in a dungeon and you come back to the same floor, in the same place, with your rooms still solved.',
     'Your Delving level, dungeon points and tries are kept when you close the game.',
@@ -12427,110 +12431,110 @@ const GAME_HISTORY = [
     'The humstone card is simpler: pick how bold you feel, then Enter. Dive deeper is under "Dive deeper...".',
     'The balance scale shows its number, the camera stays inside the dungeon, and each floor starts a few steps in so you can see yourself.',
   ] },
-  { v: '0.6.171', title: 'Steady camera and dungeon fixes', items: [
+  { v: '0.6.171', date: '2026-12-05', kind: 'fixed', themes: ['settings', 'quests'], title: 'Steady camera and dungeon fixes', items: [
     'The camera no longer shakes when you walk along a hillside.',
     'Statues in the dungeon rooms can be seen now (they were invisible), and they are golden so they never look like a pillar.',
     'In the dungeons, tap to hit the nearest monster. With a spell in hand, a tap throws a fireball from further away.',
     'Losing your last heart in a dungeon brings you back to the humstone, not into a purple screen.',
   ] },
-  { v: '0.6.170', title: 'Better statue hints', items: [
+  { v: '0.6.170', date: '2026-12-05', kind: 'better', themes: ['quests'], title: 'Better statue hints', items: [
     'In the statue rooms, Hint now lights up the square to stand on and shows an arrow on the floor for the way to walk. A statue that cannot move tells you something is behind it.',
   ] },
-  { v: '0.6.169', title: 'See through hills', items: [
+  { v: '0.6.169', date: '2026-12-05', kind: 'better', themes: ['settings'], title: 'See through hills', items: [
     'When a hill or a wall is between the camera and you outside, it turns see-through around you, so the camera stays back and you still see yourself. In caves and houses the camera comes in close, as before.',
   ] },
-  { v: '0.6.168', title: 'The arrow and the camera', items: [
+  { v: '0.6.168', date: '2026-12-05', kind: 'better', themes: ['quests'], title: 'The arrow and the camera', items: [
     'When a place is very far away and in front of you, the yellow arrow now floats over it on the horizon instead of pointing at the sky.',
     'When the camera is squeezed close by a wall, a tree or a hill, your hero is hidden for a moment instead of filling the screen.',
   ] },
-  { v: '0.6.167', title: 'Vital rides the airship', items: [
+  { v: '0.6.167', date: '2026-12-04', kind: 'better', themes: ['creatures', 'travel'], title: 'Vital rides the airship', items: [
     'Vital and the quiz friends now stand on the airship deck and the Lanternmast with you, and ride along. No more floating in the sky!',
   ] },
-  { v: '0.6.166', title: 'Dungeon leaderboards', items: [
+  { v: '0.6.166', date: '2026-12-04', kind: 'new', themes: ['quests', 'grownups'], title: 'Dungeon leaderboards', items: [
     'Leaderboards for dungeon points: today, this week and this month. A grown-up decides if your username joins the lists.',
     'The yellow arrow now points at the real place, even high up a hill, and shows how far it is (metres, then km).',
     'Signs in the dungeons fit their words: long rules go on two lines.',
   ] },
-  { v: '0.6.165', title: 'Team dungeons', items: [
+  { v: '0.6.165', date: '2026-12-04', kind: 'new', themes: ['quests', 'together'], big: true, title: 'Team dungeons', items: [
     'Team dungeons! Bring friends to four new dungeons where some doors need everyone.',
   ] },
-  { v: '0.6.164', title: 'Dungeon points', items: [
+  { v: '0.6.164', date: '2026-12-04', kind: 'new', themes: ['quests'], big: true, title: 'Dungeon points', items: [
     'Dungeon points: finish a run to earn them. Harder and longer runs give more. Beat our time guess for a bonus, and replay to chase a better time.',
   ] },
-  { v: '0.6.163', title: 'Quests and dungeons!', items: [
+  { v: '0.6.163', date: '2026-12-04', kind: 'new', themes: ['quests'], big: true, title: 'Quests and dungeons!', items: [
     'New Quests tab in the chat! Three dungeon runs, a special quest and a team dungeon every day. Finish them all to glow gold.',
     'Glowing humstones now lead down to the Underhum: ten dungeons to find, rest stones, a dungeon bag and a new level, Delving.',
     'Every dungeon room is a new puzzle: light beams, rune boards, balance scales, lava platforms and more, at your own maths level.',
     'Grown-ups can now choose how intense dungeons are: Gentle, Bold or Daring.',
   ] },
-  { v: '0.6.162', title: 'Bigger Save button', items: [
+  { v: '0.6.162', date: '2026-12-04', kind: 'better', themes: ['heroes'], title: 'Bigger Save button', items: [
     'Change my hero and Change my name have a big Save button that stays in view, and an X at the top to close.',
   ] },
-  { v: '0.6.161', title: 'Your hero is now 3D!', items: [
+  { v: '0.6.161', date: '2026-12-04', kind: 'new', themes: ['heroes'], big: true, title: 'Your hero is now 3D!', items: [
     'Your hero is now 3D! Pick an outfit, a face, a hair colour and a skin tone. Heroes really swim, cast fireballs and swing their swords.',
     'Two new kinds of hero: Explorer and Ranger. The kind of hero only changes how your hero looks.',
     'Your hero from before got the nearest 3D look. Change it any time, for free, in Settings, Me, Change my hero.',
   ] },
-  { v: '0.6.160', title: 'Family gift chests', items: [
+  { v: '0.6.160', date: '2026-12-04', kind: 'new', themes: ['gems', 'grownups'], title: 'Family gift chests', items: [
     'Behind the scenes: a daily gift chest of gems, ready for families who support the game.',
   ], web: [
     'Families can now become Supporters: a daily gem chest, extra saves and more history for grown-ups. Supporter packages will be offered in the Android app soon; families who cannot pay can write to us for free Supporter.',
   ] },
-  { v: '0.6.159', title: 'Behind the scenes for grown-ups', items: [
+  { v: '0.6.159', date: '2026-12-04', kind: 'better', themes: ['grownups'], title: 'Behind the scenes for grown-ups', items: [
     'Behind the scenes: a safe way for grown-ups to support the game, checked by our server.',
   ], web: [
     'Grown-ups: the Android app is ready for Supporter packages, bought only by a grown-up in For grown-ups, with the PIN, a sign-in and your monthly budget. They will be offered soon.',
   ] },
-  { v: '0.6.158', title: 'Receipts and refunds for grown-ups', items: [
+  { v: '0.6.158', date: '2026-12-04', kind: 'new', themes: ['grownups'], title: 'Receipts and refunds for grown-ups', items: [
     'Grown-ups: see every purchase with a receipt in the parent portal, and ask for a refund from there.',
   ] },
-  { v: '0.6.157', title: 'A help centre', items: [
+  { v: '0.6.157', date: '2026-12-03', kind: 'new', themes: ['website', 'grownups'], title: 'A help centre', items: [
     'New: a Help centre at dreneric.com/help, and Get help in Settings to tell us about a problem.',
   ] },
-  { v: '0.6.156', title: 'A real grown-up check', items: [
+  { v: '0.6.156', date: '2026-12-03', kind: 'better', themes: ['grownups'], title: 'A real grown-up check', items: [
     'Grown-ups: setting the PIN now starts with a quick grown-up check, and anything with real money will need you to sign in.',
     'Grown-ups: set a monthly budget for real money in For grown-ups, Limits and safety. Forgot the PIN? Sign in, get a code by email, or reset it in the parent portal.',
   ] },
-  { v: '0.6.155', title: 'Easier to read', items: [
+  { v: '0.6.155', date: '2026-12-03', kind: 'fixed', themes: ['settings'], title: 'Easier to read', items: [
     'The Fireball card on "Magic unlocked!" was very faint. Its words are now dark brown on a light button.',
     'Some buttons and titles were a little pale. Their colours are a bit darker now, so every word is easy to read.',
   ] },
-  { v: '0.6.154', title: 'Bushes and stumps to find', items: [
+  { v: '0.6.154', date: '2026-12-02', kind: 'new', themes: ['world', 'learning'], title: 'Bushes and stumps to find', items: [
     'Eighteen kinds of real Canadian bushes now grow in the forest, the taiga, the grassland and the cold edge: hazel, wild rose, Labrador tea, blueberries and more, each at its real size.',
     'Tap a bush to see its name, its size and what to look for, like its flowers or berries. Most bushes will have a fun fact too.',
     'The Ringbook has a Bushes side, with its own badges.',
     'Tap a stump to see which tree it was.',
   ] },
-  { v: '0.6.153', title: 'Chop trees for wood', items: [
+  { v: '0.6.153', date: '2026-12-02', kind: 'new', themes: ['world', 'gems'], title: 'Chop trees for wood', items: [
     'Hold your finger (or the mouse button) on a tree to chop it. By hand it takes a while; with an axe it is much faster.',
     'Each tree gives its own wood, like Sugar maple wood or White pine wood. Build with it, or bring it to Captain Gusterby.',
     'A chopped tree leaves a stump and grows back in a day or two.',
     'Merchants now sell axes.',
   ] },
-  { v: '0.6.152', title: 'Earn a sky ticket with what you have', items: [
+  { v: '0.6.152', date: '2026-12-02', kind: 'better', themes: ['travel', 'gems'], title: 'Earn a sky ticket with what you have', items: [
     'Captain Gusterby now takes 10 wood, 10 stone or 10 dirt for a sky ticket, whichever you have. Stone and dirt are easy to dig anywhere!',
   ] },
-  { v: '0.6.151', title: 'Clearer sky tickets', items: [
+  { v: '0.6.151', date: '2026-12-02', kind: 'better', themes: ['travel', 'gems'], title: 'Clearer sky tickets', items: [
     'Captain Gusterby now says plainly when you do not have enough gems yet for a sky ticket, instead of a button that did nothing.',
     'The harbour chore asks for wood, stone or dirt in plain words.',
     'Every Lanternmast has its own castle name on the Skyround: no more two stops with the same name.',
   ] },
-  { v: '0.6.150', title: 'Safer sign-in for grown-ups', items: [
+  { v: '0.6.150', date: '2026-12-02', kind: 'better', themes: ['grownups'], title: 'Safer sign-in for grown-ups', items: [
     'Grown-ups: signing in to the parent portal now takes two steps, and Account shows every device that is signed in.'] },
-  { v: '0.6.149', title: 'A clear way up the Lanternmast', items: [
+  { v: '0.6.149', date: '2026-12-02', kind: 'fixed', themes: ['travel'], title: 'A clear way up the Lanternmast', items: [
     'Fixed: you could get stuck near the top of the Lanternmast stair. The stair now opens onto the platform with plenty of head room.',
     'Trees no longer grow through the Lanternmast, its stair, its lift or under a moored airship.',
   ] },
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
-  { v: '0.6.148', title: 'One parent portal in five parts', items: [
+  { v: '0.6.148', date: '2026-12-02', kind: 'better', themes: ['grownups'], title: 'One parent portal in five parts', items: [
     'Grown-ups: the parent portal is now five short parts instead of one long page, the same in the game and at dreneric.com/parents.'] },
-  { v: '0.6.147', title: 'Behind the scenes', items: [
+  { v: '0.6.147', date: '2026-12-02', kind: 'better', themes: ['grownups'], title: 'Behind the scenes', items: [
     'Small changes in how the game keeps its notes about sky travel. Nothing changes in play.',
   ] },
-  { v: '0.6.146', title: 'For grown-ups, with a PIN', items: [
+  { v: '0.6.146', date: '2026-12-02', kind: 'better', themes: ['grownups', 'settings'], title: 'For grown-ups, with a PIN', items: [
     'Grown-ups: the parent area is now in Settings, under For grown-ups, and opens with a PIN you choose.'] },
-  { v: '0.6.145', title: 'Walk aboard the airships', items: [
+  { v: '0.6.145', date: '2026-12-02', kind: 'new', themes: ['travel'], title: 'Walk aboard the airships', items: [
     'Climb the Lanternmast by its winding stair, or ride the gear lift. It goes up and down by itself.',
     'When an airship ties up, walk the gangplank. Your sky ticket is used as you step aboard.',
     'The airships are much bigger now: explore the top deck, the lounge and map room below, and the belly with its bunks, cargo, tea room and engine room. There is room for 20 heroes.',
@@ -12538,95 +12542,95 @@ const GAME_HISTORY = [
     'To get off, walk down the gangplank at a stop, or hop over the rail anywhere. Your umbrella or glider opens.',
     'The airships now fly right over the secret islands, so you can hop down when you have the sky chart.',
   ] },
-  { v: '0.6.144', title: 'When the game cannot start', items: [
+  { v: '0.6.144', date: '2026-12-02', kind: 'fixed', themes: ['settings'], title: 'When the game cannot start', items: [
     'If something goes wrong while the game starts, a friendly card now says so, with a Try again button.',
     'The game makers now hear about problems by themselves, even when the internet is away for a while.',
     'Fixed: castle signs on some older phones and tablets.',
   ] },
-  { v: '0.6.143', title: 'Tidier trees', items: [
+  { v: '0.6.143', date: '2026-12-02', kind: 'fixed', themes: ['world'], title: 'Tidier trees', items: [
     'Tall, narrow trees like cottonwoods no longer have branches poking out of their leaves.',
     'Leaf clumps no longer float beside trees: every one is part of the tree.',
     'The bent tops of hemlocks and Douglas-firs grow out of the tree again.',
   ] },
-  { v: '0.6.142', title: 'A fix for games that would not start', items: [
+  { v: '0.6.142', date: '2026-12-02', kind: 'fixed', themes: ['settings'], title: 'A fix for games that would not start', items: [
     'Fixed: a saved game with a dye or a Tailor look in the Gem Jar would not start. It starts again, and the goal is still in the jar.',
   ] },
-  { v: '0.6.141', title: 'Play together on the same version', items: [
+  { v: '0.6.141', date: '2026-12-02', kind: 'better', themes: ['together'], title: 'Play together on the same version', items: [
     'Friends in a shared world now all play the same version of the game, so everyone sees the same world.',
     'If your friends have a newer version, the game saves and asks you to update before you play with them. You can also play on your own.',
     'If a friend has an older version, they need to update before they can play with you.',
   ] },
-  { v: '0.6.140', title: 'Sky travel: airships and sky islands', items: [
+  { v: '0.6.140', date: '2026-12-02', kind: 'new', themes: ['travel'], big: true, title: 'Sky travel: airships and sky islands', items: [
     'New: sky harbours and the Skyround airship! Earn a sky ticket and fly over your world.',
     'Ride the Skyround! Ten airships fly over your world. Jump off anywhere and float down with your umbrella.',
     'New at the sky workshop: gliders you can upgrade, sky goggles and a brass backpack.',
     'Sky islands to explore: secret islands, sky challenges and a new badge, Sky explorer.',
     'Your first sky ticket is free: Captain Gusterby waits at a Lanternmast. Find Hesper\'s sky charts to add secret islands to your tour.',
   ] },
-  { v: '0.6.139', title: 'The Ringbook and tree facts', items: [
+  { v: '0.6.139', date: '2026-12-02', kind: 'new', themes: ['learning', 'world'], title: 'The Ringbook and tree facts', items: [
     'The tree book is now the Ringbook. Every tree keeps its years, and the Ringreaders ask you to help the dragons keep them.',
     'The tree badges have new names: Leafspotter, Barkreader, Ringreader and Keeper of Years.',
     'The leaf hat is now the Greenbrim. A dragon drops a new leaf on it at every tree badge.',
     'Tap a tree for a fun fact about it, written for your reading level.',
   ] },
-  { v: '0.6.138', title: 'Leafier trees', items: [
+  { v: '0.6.138', date: '2026-12-01', kind: 'better', themes: ['world'], title: 'Leafier trees', items: [
     'Maples, elms, ashes and the other leafy trees now branch low and have full, leafy crowns made of many clumps of leaves, like real ones.',
   ] },
-  { v: '0.6.137', title: 'Real snow lands', items: [
+  { v: '0.6.137', date: '2026-12-01', kind: 'better', themes: ['world'], title: 'Real snow lands', items: [
     'The snow land looks like real snowy places: snowy spruce woods with elk, tall rock spires and ice fields with frozen pools and broken ice.',
     'Snowmen are rare now. Can you find one?',
     'Tap a snowy spruce, a rock spire, a frozen pool, ice slabs, an ice crystal, an elk or a snowman for a fun fact.',
   ] },
-  { v: '0.6.136', title: 'Tree trunks stop you where you see them', items: [
+  { v: '0.6.136', date: '2026-12-01', kind: 'fixed', themes: ['world'], title: 'Tree trunks stop you where you see them', items: [
     'A big tree trunk now stops you exactly at its edge, with no invisible wall around it.',
   ] },
-  { v: '0.6.135', title: 'The tree book', items: [
+  { v: '0.6.135', date: '2026-12-01', kind: 'new', themes: ['learning', 'heroes'], title: 'The tree book', items: [
     'New: the tree book! Find 100 kinds of tree to earn badges, gems and a leaf hat that grows a new leaf.',
   ] },
-  { v: '0.6.134', title: 'Tap a tree', items: [
+  { v: '0.6.134', date: '2026-12-01', kind: 'new', themes: ['learning', 'world'], big: true, title: 'Tap a tree', items: [
     'Tap any tree to learn its name and its real size.',
   ] },
-  { v: '0.6.133', title: 'All your badges in one place, and a My looks tab', items: [
+  { v: '0.6.133', date: '2026-12-01', kind: 'new', themes: ['heroes', 'gems'], big: true, title: 'All your badges in one place, and a My looks tab', items: [
     'New: all your badges in one place! Tap Powers, then Badges. Every badge now gives gems, and you get gems for the badges you already have.',
     'The bag has a new My looks tab. Your leaf hat from the tree book grows a new leaf at every tree badge.',
   ] },
-  { v: '0.6.132', title: 'Real trees at their real size', items: [
+  { v: '0.6.132', date: '2026-12-01', kind: 'new', themes: ['world'], big: true, title: 'Real trees at their real size', items: [
     '100 kinds of real trees, each at its real size. Can you find a giant?',
     'Big trunks are solid: walk around them. Trees cannot be dug.',
     'In a shared world, a card tells you when your friends have a newer version.',
   ] },
-  { v: '0.6.131', title: 'Your hero looks like your picture', items: [
+  { v: '0.6.131', date: '2026-12-01', kind: 'better', themes: ['heroes'], title: 'Your hero looks like your picture', items: [
     'When you make your hero, an avatar is already picked, so you can press Next straight away. Tap another one if you like it better.',
     'Your hero in the world now has the same skin, hair and clothes colour as the picture you picked.',
   ] },
-  { v: '0.6.130', title: 'A bigger thank-you for sharing', items: [
+  { v: '0.6.130', date: '2026-12-01', kind: 'better', themes: ['gems', 'grownups'], title: 'A bigger thank-you for sharing', items: [
     'Sharing the game now gives 1,000 gems, once.',
   ], web: ["Grown-ups can open the game's Google Play page from the parent area to rate it."] },
-  { v: '0.6.129', title: "Vital's first adventure", items: [
+  { v: '0.6.129', date: '2026-12-01', kind: 'new', themes: ['learning', 'creatures'], big: true, title: "Vital's first adventure", items: [
     'Vital takes new players on a first adventure and shows you how to play, one step at a time. He stays with you until you send him away.',
     'Later, Vital comes back the first time something new happens, like swimming, a full bag or your first castle market.',
     'Settings: Play the help adventure again, What to do next, and Call Vital back.',
   ] },
-  { v: '0.6.128', title: 'Better reports for grown-ups', items: [
+  { v: '0.6.128', date: '2026-12-01', kind: 'better', themes: ['grownups'], title: 'Better reports for grown-ups', items: [
     'The play report emails for grown-ups now show the dates they cover, play time and the shared worlds played in, with a new look that matches the game.',
   ] },
-  { v: '0.6.127', title: 'Back to the parent area after signing in', items: [
+  { v: '0.6.127', date: '2026-12-01', kind: 'fixed', themes: ['grownups'], title: 'Back to the parent area after signing in', items: [
     'Grown-ups: after you sign in with Google in a browser, the parent area opens again by itself.',
   ] },
-  { v: '0.6.126', title: 'The story of Drenerics', items: [
+  { v: '0.6.126', date: '2026-12-01', kind: 'new', themes: ['quests', 'heroes'], big: true, title: 'The story of Drenerics', items: [
     'New games start with a welcome to your world of learning and solving, and a short story, and Vital is waiting when you arrive.',
     'The hero maker now tells you about each people and kind of hero.',
     'Tap Read to me on a story card to hear it read aloud.',
     'Making a hero is simpler: pick your people, your kind of hero, and the avatar you like.',
     'Grown-ups have a new switch for neutral avatars in the parent area.'] },
-  { v: '0.6.125', title: 'Make your hero', items: [
+  { v: '0.6.125', date: '2026-11-30', kind: 'new', themes: ['heroes'], title: 'Make your hero', items: [
     'Make your own hero: pick Human, Elf or Dwarf, and Wizard, Warrior or Rogue, then the picture you like.',
     'Roll a name you like, or build one from two word pieces in Settings. There are many more names now.',
     'Every game has its own user name, like BraveMossa-482. Only you and your grown-ups see it, in Settings under Me.',
     'Change your hero picture or your name any time, in Settings under Me.',
     'If a grown-up turns it on, you can type your own hero name. It waits for your grown-up to say yes, and only friends in your shared worlds see it.',
   ] },
-  { v: '0.6.124', title: 'Warm new menus', items: [
+  { v: '0.6.124', date: '2026-11-30', kind: 'better', themes: ['settings'], title: 'Warm new menus', items: [
     'Every menu has a new warm look: parchment, a wooden frame and round buttons. Menus are smaller, so you see more of your world.',
     'Gems never take room in your bag any more. Carry as many as you like.',
     'The Blacksmith shows the same gear once, with how many you have (x8).',
@@ -12634,429 +12638,466 @@ const GAME_HISTORY = [
     'Trading posts: tap the i button to see how the post works. In the Smart trader lesson, your answer turns green or orange and tells you why.',
     'A new version now shows a small card: Restart now, or Later.',
   ] },
-  { v: '0.6.123', title: 'Quest arrow', items: [
+  { v: '0.6.123', date: '2026-11-30', kind: 'better', themes: ['quests'], title: 'Quest arrow', items: [
     'The yellow quest arrow now floats above Nell, Tilla, Stan or whatever you are looking for when you can see them, and points down at them.',
   ] },
-  { v: '0.6.122', title: 'The way to a trading post', items: [
+  { v: '0.6.122', date: '2026-11-29', kind: 'better', themes: ['gems', 'travel'], title: 'The way to a trading post', items: [
     'On a castle notice board, tap Show the way next to a trading post: an arrow at the edge of the screen leads you there.',
   ] },
-  { v: '0.6.121', title: 'Trading posts', items: [
+  { v: '0.6.121', date: '2026-11-29', kind: 'new', themes: ['gems'], big: true, title: 'Trading posts', items: [
     'Trading posts stand beside the castle roads, and hidden huts wait out in the wild. Tap the keeper to buy, swap and put things up for your friends in a shared world.',
     'The Keeper\'s chest is the same at every post: things that come back, keeper rewards and things you bought with a full bag wait there, and it keeps 30 things safe.',
     'Keepers have requests: bring things for gems, or answer questions and show your magic to win one of 12 toys, such as a kite or a baby elephant.',
     'Send things to your other games on this device in My games. Big trades wait for a grown-up.',
   ] },
-  { v: '0.6.120', title: 'For grown-ups', items: [
+  { v: '0.6.120', date: '2026-11-29', kind: 'new', themes: ['grownups', 'gems'], title: 'For grown-ups', items: [
     'New for grown-ups: see your child\'s gems in the parent portal and set a daily gem limit. Over the limit, tap Ask a grown-up and keep playing.',
   ] },
-  { v: '0.6.119', title: 'Choose several', items: [
+  { v: '0.6.119', date: '2026-11-29', kind: 'better', themes: ['gems'], title: 'Choose several', items: [
     'Tap Choose in your bag to trade or throw away lots of things at once. Changed your mind? Take it back.',
   ] },
-  { v: '0.6.118', title: 'Fine-tuning', items: [
+  { v: '0.6.118', date: '2026-11-29', kind: 'better', themes: ['gems'], title: 'Fine-tuning', items: [
     'Behind the scenes: the castles can now be fine-tuned, so saving up always feels fair.',
   ] },
-  { v: '0.6.117', title: 'Rebuild the castles', items: [
+  { v: '0.6.117', date: '2026-11-29', kind: 'new', themes: ['world', 'gems'], big: true, title: 'Rebuild the castles', items: [
     'Rebuild the castles! Give gems and blocks to mend bridges, light towers and raise banners, together with friends.',
   ] },
-  { v: '0.6.116', title: 'The Tailor', items: [
+  { v: '0.6.116', date: '2026-11-29', kind: 'new', themes: ['heroes', 'gems'], big: true, title: 'The Tailor', items: [
     'New: the Tailor! Buy capes, hats, pets and sparkle trails with your gems.',
     'Pets follow you, hop along and sit when you stop. The Tailor has missions too.',
   ] },
-  { v: '0.6.115', title: 'Make it yours', items: [
+  { v: '0.6.115', date: '2026-11-29', kind: 'new', themes: ['heroes', 'gems'], big: true, title: 'Make it yours', items: [
     'Make it yours: pick your skin and hair for free, and buy colours for your clothes from the Dyer.',
     'The Dyer has missions for you too.',
   ] },
-  { v: '0.6.114', title: 'Missions', items: [
+  { v: '0.6.114', date: '2026-11-29', kind: 'new', themes: ['quests', 'gems'], big: true, title: 'Missions', items: [
     'Missions! Every vendor needs your help. Find treasure, scare monsters away and answer riddles from Tilla, Stan and Nell.',
     'For now the Blacksmith and the Alchemist have missions. New ones come four times a day, and you can have three at once.',
   ] },
-  { v: '0.6.113', title: 'Fair trades at the merchants', items: [
+  { v: '0.6.113', date: '2026-11-29', kind: 'better', themes: ['gems'], title: 'Fair trades at the merchants', items: [
     'Merchants take as many blocks as you bring, but the more of one block you trade in a day, the less it is worth. It is fresh again every day.',
   ] },
-  { v: '0.6.112', title: 'The Blacksmith', items: [
+  { v: '0.6.112', date: '2026-11-29', kind: 'new', themes: ['gems'], big: true, title: 'The Blacksmith', items: [
     'The Blacksmith is here: repair and upgrade your gear up to +15, and earn the Ringtrue sword.',
     'Look for sky iron, warm lumps that fell from the sky, on snow and desert sand.',
   ] },
-  { v: '0.6.111', title: 'Castle stalls and power-ups', items: [
+  { v: '0.6.111', date: '2026-11-29', kind: 'new', themes: ['gems'], big: true, title: 'Castle stalls and power-ups', items: [
     'Castle stalls are open! The Alchemist is first, in every castle. The Tailor, Dyer and Blacksmith come soon.',
     'Power-ups from the Alchemist: jump high, run fast, dig fast and glow in the dark!',
   ] },
-  { v: '0.6.110', title: 'The Gem Jar', items: [
+  { v: '0.6.110', date: '2026-11-29', kind: 'new', themes: ['gems'], big: true, title: 'The Gem Jar', items: [
     'Save up for something big: tap Save for this and watch your Gem Jar fill.',
   ] },
-  { v: '0.6.109', title: 'My gems', items: [
+  { v: '0.6.109', date: '2026-11-29', kind: 'new', themes: ['gems'], title: 'My gems', items: [
     'Tap your gem count to see where your gems came from and where they went.',
   ] },
-  { v: '0.6.108', title: 'A new home', items: [
+  { v: '0.6.108', date: '2026-11-29', kind: 'new', themes: ['website'], title: 'A new home', items: [
     'The game has a new home: dreneric.com! Old links still work and bring you there.',
   ] },
-  { v: '0.6.107', title: 'Keep casting fireballs', items: [
+  { v: '0.6.107', date: '2026-11-27', kind: 'fixed', themes: ['creatures'], title: 'Keep casting fireballs', items: [
     'The lit Spell button now stays lit after a fireball, so you can cast again and again without tapping it each time. Tap it to switch it off, or it goes dark 5 seconds after your last fireball.',
   ] },
-  { v: '0.6.106', title: 'For grown-ups', items: [
+  { v: '0.6.106', date: '2026-11-25', kind: 'fixed', themes: ['grownups'], title: 'For grown-ups', items: [
     'The app now knows which Google sign-in to use. Signing in with Google inside the app starts working once the sign-in is switched on for the game.',
   ] },
-  { v: '0.6.105', title: 'For grown-ups', items: [
+  { v: '0.6.105', date: '2026-11-25', kind: 'better', themes: ['grownups'], title: 'For grown-ups', items: [
     'For grown-ups: work on signing in with Google inside the Android app.',
   ] },
-  { v: '0.6.104', title: 'Behind the scenes', items: [
+  { v: '0.6.104', date: '2026-11-25', kind: 'better', themes: ['website'], title: 'Behind the scenes', items: [
     'More work behind the scenes. Nothing changes in the game yet.',
   ] },
-  { v: '0.6.103', title: 'Behind the scenes', items: [
+  { v: '0.6.103', date: '2026-11-25', kind: 'better', themes: ['learning'], title: 'Behind the scenes', items: [
     'Work behind the scenes on something new for Mirelo. Nothing changes in the game yet.',
   ] },
-  { v: '0.6.102', title: 'Behind the scenes', items: [
+  { v: '0.6.102', date: '2026-11-25', kind: 'fixed', themes: ['learning'], title: 'Behind the scenes', items: [
     'Small fixes behind the scenes to keep the bird facts coming.',
   ] },
-  { v: '0.6.101', title: 'Bird facts everywhere', items: [
+  { v: '0.6.101', date: '2026-11-25', kind: 'better', themes: ['learning'], title: 'Bird facts everywhere', items: [
     'Every bird now has fun facts to tell, even without the internet.',
   ] },
-  { v: '0.6.100', title: 'Tidier buttons on small phones', items: [
+  { v: '0.6.100', date: '2026-11-25', kind: 'fixed', themes: ['settings'], title: 'Tidier buttons on small phones', items: [
     'On a phone held upright, the buttons at the top no longer sit on top of each other.',
   ] },
-  { v: '0.6.99', title: 'The world comes alive', items: [
+  { v: '0.6.99', date: '2026-11-25', kind: 'new', themes: ['world'], big: true, title: 'The world comes alive', items: [
     'The world comes alive: grass and trees sway in the wind, water ripples, and digging, landing and gems make little effects.',
   ] },
-  { v: '0.6.98', title: 'Bird facts', items: [
+  { v: '0.6.98', date: '2026-11-25', kind: 'new', themes: ['learning', 'creatures'], big: true, title: 'Bird facts', items: [
     'Tap a bird to learn a fun fact about it, with new facts all the time!',
     'If a fact looks wrong, tap the little flag and a grown-up will check it.',
   ] },
-  { v: '0.6.97', title: 'Birds everywhere', items: [
+  { v: '0.6.97', date: '2026-11-25', kind: 'new', themes: ['creatures'], big: true, title: 'Birds everywhere', items: [
     'Birds everywhere! Parrots in the rainforest, penguins in the snow, ducks on the lakes, owls in the trees and more.',
     'Walk up to them and they move away, then settle again a little further off. Birds are just for watching.',
   ] },
-  { v: '0.6.96', title: 'Monsters that move like real creatures', items: [
+  { v: '0.6.96', date: '2026-11-25', kind: 'new', themes: ['creatures'], big: true, title: 'Monsters that move like real creatures', items: [
     'All the monsters have new looks and move like real creatures. Brutes stomp, Imps bounce and Goblins scurry!',
     'They turn to face the way they walk, flinch when you hit them and fall over when they are beaten. Fights work as before.',
   ] },
-  { v: '0.6.95', title: 'Dragons rest and catch fish', items: [
+  { v: '0.6.95', date: '2026-11-25', kind: 'new', themes: ['creatures'], big: true, title: 'Dragons rest and catch fish', items: [
     'Dragons now rest on castles, bridges and mountain tops, and dive into the water to catch fish!',
   ] },
-  { v: '0.6.94', title: 'Dragons that fly like real dragons', items: [
+  { v: '0.6.94', date: '2026-11-25', kind: 'new', themes: ['creatures'], big: true, title: 'Dragons that fly like real dragons', items: [
     'The dragons now fly like real dragons, and no two are the same! Some fly with their babies, and a few are very rare.',
     'They fly head first, lean into their turns, beat their wings to climb and glide down with their wings spread.',
   ] },
-  { v: '0.6.93', title: 'Mirelo, the wandering mage', items: [
+  { v: '0.6.93', date: '2026-11-25', kind: 'new', themes: ['creatures', 'learning'], big: true, title: 'Mirelo, the wandering mage', items: [
     'Meet Mirelo, a wandering mage! When you are ready, he teaches you to cast fireballs, and he stops by with magic tips.',
     'While he visits he walks along with you for a little while. Tap Come back later and he stays away for a day.',
     'Settings has a new switch: Tips from Mirelo.',
   ] },
-  { v: '0.6.92', title: 'Delete my data', items: [
+  { v: '0.6.92', date: '2026-11-25', kind: 'new', themes: ['grownups'], title: 'Delete my data', items: [
     'New in Settings: Delete my data. A grown-up can remove everything the game holds. It asks three times and sends a code by email first.',
     'The website has a Delete my data page too, for a grown-up who no longer has the game.',
   ] },
-  { v: '0.6.91', title: 'Report anything that looks wrong', items: [
+  { v: '0.6.91', date: '2026-11-25', kind: 'new', themes: ['grownups', 'together'], title: 'Report anything that looks wrong', items: [
     'See something that looks wrong? Tap the flag to tell us, or hide a player in a shared world.',
     'In a shared world, open Settings and tap Report something wrong. Pick what it is about and what is wrong: taps only, no typing.',
     'After reporting a player you can hide them: you will not see them until you leave the world.',
     'Grown-ups can see the reports sent from this game in the parent area.',
   ] },
-  { v: '0.6.90', title: 'Playing together, safely', items: [
+  { v: '0.6.90', date: '2026-11-25', kind: 'new', themes: ['together', 'grownups'], title: 'Playing together, safely', items: [
     'Grown-ups can now turn playing together on or off, and a short card reminds you how to play safely with friends.',
     'The loading screen shows a short safety tip each time the game opens.',
     'In the parent area, Open parent stats is now called Open parent portal, and only Sign in with Google is shown.',
     'A saved game that was in a shared world opens in that world again. With no internet you play on your own until it is back, then the game joins by itself.',
   ] },
-  { v: '0.6.89', title: 'Game tips go in the Activity log', items: [
+  { v: '0.6.89', date: '2026-11-24', kind: 'better', themes: ['settings'], title: 'Game tips go in the Activity log', items: [
     'Short game messages, like "Too far away! Get closer.", no longer show across the top of the screen. They show for a moment beside the speech bubble at the bottom left and stay in the Activity log to read again.',
     'The same message again adds to its line (for example "x3") instead of filling the log.',
   ] },
-  { v: '0.6.88', title: 'Share the game, the Activity log and a new website', items: [
+  { v: '0.6.88', date: '2026-11-23', kind: 'new', themes: ['website', 'grownups'], title: 'Share the game, the Activity log and a new website', items: [
     'Grown-ups can share the game from the parent area, and the game gets 500 gems as a thank-you.',
     'The list of who joined and left is now called the Activity log.',
     'The website has a new look: the same menu on every page, bigger text, a dark mode that follows your device, pictures of the game on the home page, an easier How to play guide, and a picture when you share a link.',
     'A new page tells teachers and schools what is coming.',
   ] },
-  { v: '0.6.87', title: 'Playing together: no more starting in the ground, an activity log and a map', items: [
+  { v: '0.6.87', date: '2026-11-23', kind: 'fixed', themes: ['together'], title: 'Playing together: no more starting in the ground, an activity log and a map', items: [
     'When you join a friend\'s world you now start on top of the land at the world\'s start point, not inside the ground',
     'A speech bubble at the bottom left lights up when a friend joins or leaves your world. Tap it to read the list of everything that happened, and tap it again to close it',
     'The top left shows how many players are in your world',
     'Press M, or tap the Map button, to see a map of the land around you and where your friends are. Tap the map or press M again to close it',
   ] },
-  { v: '0.6.86', title: 'Real bridges', items: [
+  { v: '0.6.86', date: '2026-11-23', kind: 'better', themes: ['world'], title: 'Real bridges', items: [
     'Bridges now look like real ones: little wooden footbridges over streams, stone arch bridges, and long timber bridges with stone towers over wide water. They are wider too, so they are easy to walk across',
     'Cream and sandstone castles no longer flicker when you stand right next to their walls',
   ] },
-  { v: '0.6.85', title: 'Guards tidy up', items: [
+  { v: '0.6.85', date: '2026-11-23', kind: 'fixed', themes: ['creatures'], title: 'Guards tidy up', items: [
     'Monsters the merchants\' guards drive off no longer lie around on the road: they sink into the ground after a few seconds'] },
-  { v: '0.6.84', title: 'Log off', items: [
+  { v: '0.6.84', date: '2026-11-23', kind: 'new', themes: ['settings'], title: 'Log off', items: [
     'The quit question has a new Log off button. It saves your game and takes you back to the start menu, so you can load another game or world, or start a new one',
   ] },
-  { v: '0.6.83', title: 'A castle to welcome you, and a quicker start', items: [
+  { v: '0.6.83', date: '2026-11-23', kind: 'new', themes: ['world'], title: 'A castle to welcome you, and a quicker start', items: [
     'A castle now greets you each time the game opens, while it gets ready and checks for a new version',
     'The start menu has two big buttons: Load my game (the one you played last) and Start a new game. All your saved games are still there, folded below',
     'Tick "Load my game by itself next time" to go straight into your game. Change it any time in Settings',
   ] },
-  { v: '0.6.82', title: 'Castles without flicker', items: [
+  { v: '0.6.82', date: '2026-11-23', kind: 'fixed', themes: ['world'], title: 'Castles without flicker', items: [
     'Castle walls and windows no longer flicker or blink when you look at them from far away. Up close, blocks look as sharp as before',
   ] },
-  { v: '0.6.81', title: 'Grand castles, roads, guards, dragons and playing together', items: [
+  { v: '0.6.81', date: '2026-11-22', kind: 'new', themes: ['world', 'together'], big: true, title: 'Grand castles, roads, guards, dragons and playing together', items: [
     'Castles are much grander: three styles, tall roofs, towers with spires, windows, gardens and furnished rooms. Your own worlds get them too',
     'Roads now wind across the land and join every castle. Follow the signposts, cross the bridges, and dig up cobblestones for your own paths!',
     'Rich merchants now travel with guards on foot, on horses and on hover sleds, and they fight off monsters. More guards means better goods!',
     'Friendly dragons now fly over the land. Watch them swoop down to munch a tree!',
     'Playing together is better: in a shared world everyone now sees the same merchants, monsters and treasure, and you can fight side by side',
     'Grown-ups: the parent area has a new Dragons part: On, Stay high or Off'] },
-  { v: '0.6.80', title: 'The game offers each new version', items: [
+  { v: '0.6.80', date: '2026-11-22', kind: 'new', themes: ['settings'], title: 'The game offers each new version', items: [
     'When there is a new version, the game offers it. Tap Update, keep playing, then tap Restart. Your world stays safe'] },
-  { v: '0.6.79', title: 'Quiz badges are easy to find', items: [
+  { v: '0.6.79', date: '2026-11-22', kind: 'better', themes: ['learning'], title: 'Quiz badges are easy to find', items: [
     'Tap Powers to see your quiz badges: five big stars that light up as you earn them, and how many right answers until the next one'] },
-  { v: '0.6.78', title: 'Play again, quiz badges and merchants on the move', items: [
+  { v: '0.6.78', date: '2026-11-20', kind: 'better', themes: ['learning', 'gems'], title: 'Play again, quiz badges and merchants on the move', items: [
     'After a right answer the quiz stays open: tap Play again for another question from the same friend, or Done when you have had enough',
     'Quiz badges: earn one for your 1st, 5th, 25th, 100th and 500th right answer. See them in Powers',
     'Merchants no longer stay parked at a castle: if you do not trade, a merchant waits a little, then rides on to the next castle'] },
-  { v: '0.6.77', title: 'Busy castles and travelling merchants', items: [
+  { v: '0.6.77', date: '2026-11-20', kind: 'better', themes: ['world', 'gems'], title: 'Busy castles and travelling merchants', items: [
     'Castles seen from far away no longer look cut off or floating: they stand on their hill all the way until you arrive',
     'Castle courtyards are busy now: market stalls with their keepers, a well, barrels, crates, hay carts, banners and lanterns, and villagers walking about',
     'Merchants ride hover carts from castle to castle. Walk up to one and it stops: tap the cart to trade. Sell monster parts and blocks for gems, and buy gear and castle blocks with gems'] },
-  { v: '0.6.76', title: 'First-person view, caves and castles', items: [
+  { v: '0.6.76', date: '2026-11-20', kind: 'new', themes: ['world', 'settings'], big: true, title: 'First-person view, caves and castles', items: [
     'New View button: see the world through your character\'s eyes, and look up and down. Indoors, the camera now stays close so you can always see',
     'Caves! Find a cave mouth in the hills and walk in to explore tunnels, big rooms and pools. New worlds have them',
     'Castles! Find one, walk through the gate, climb the towers and look for the treasure room. New worlds have them'] },
-  { v: '0.6.75', title: 'Hint and Another question', items: [
+  { v: '0.6.75', date: '2026-11-20', kind: 'new', themes: ['learning'], title: 'Hint and Another question', items: [
     'Quiz friends have two new buttons: Hint gives you a clue, and Another question swaps it for a different one',
     'For parents: the quiz friends report also counts how many hints and swaps were used'] },
-  { v: '0.6.74', title: 'Aim the fireball, dig by hand, and a Powers button', items: [
+  { v: '0.6.74', date: '2026-11-20', kind: 'new', themes: ['creatures', 'settings'], big: true, title: 'Aim the fireball, dig by hand, and a Powers button', items: [
     'The fireball now flies where you tap: tap the Spell button, then tap a monster or a place. The Spell button is no longer hidden under the Recent list',
     'Swords now reach 2 blocks, so walk up to a monster to hit it. Fireballs still fly far',
     'You can dig without a pickaxe now. It is slower, so keep your pickaxe for big jobs',
     'Your powers now live behind the Powers button, so the top left of the screen is clear'] },
-  { v: '0.6.73', title: 'Meet Vital the elephant', items: [
+  { v: '0.6.73', date: '2026-11-18', kind: 'new', themes: ['creatures', 'learning'], big: true, title: 'Meet Vital the elephant', items: [
     'Meet Vital the elephant! He walks up with a ! and shows you how to play, one tip at a time. Tap No more tips if you know it all',
     'Settings has a "Tips from Vital" switch to turn his tips off or on'] },
-  { v: '0.6.72', title: '100 Maths levels and 100 Words levels', items: [
+  { v: '0.6.72', date: '2026-11-18', kind: 'new', themes: ['learning'], big: true, title: '100 Maths levels and 100 Words levels', items: [
     'Quiz friends now have 100 Maths levels and 100 Words levels. Answer right and your level goes up, with bigger sums and longer words to spell',
     'Each question shows your Maths level or your Words level. A wrong answer never takes a level away',
     'Short words come with a picture. From 6 letters on you spell the word with no picture',
     'Grown-ups: the parent area has a new Learning level part, to keep the questions in one range of levels, set a level, or start the levels again'] },
-  { v: '0.6.71', title: 'Tap the question mark', items: [
+  { v: '0.6.71', date: '2026-11-18', kind: 'better', themes: ['learning'], title: 'Tap the question mark', items: [
     'Tapping the "?" bubble over a quiz friend now opens its question, the same as tapping the friend',
     'A tap outside the bag, Settings or the quit question closes it',
     'The Recent list has a shorter heading'] },
-  { v: '0.6.69', title: 'Tidier buttons at the top', items: [
+  { v: '0.6.69', date: '2026-11-17', kind: 'fixed', themes: ['settings'], title: 'Tidier buttons at the top', items: [
     'The Settings and Controls buttons no longer sit on top of each other'] },
-  { v: '0.6.68', title: 'Hold a quick bar slot to fill it', items: [
+  { v: '0.6.68', date: '2026-11-17', kind: 'better', themes: ['settings'], title: 'Hold a quick bar slot to fill it', items: [
     'Press and hold a quick bar slot for a moment: the bag opens, and the item you tap goes into that slot',
     'On tablets and phones, holding a hand button does the same for slots 1 and 2'] },
-  { v: '0.6.67', title: 'Quiz friends come sooner', items: [
+  { v: '0.6.67', date: '2026-11-17', kind: 'better', themes: ['learning'], title: 'Quiz friends come sooner', items: [
     'A quiz friend comes to say hello as soon as you start playing',
     'After you answer a question right, the next friend comes after about a minute of moving around',
     'If a friend leaves without a right answer, the next one comes 4 to 7 minutes later, as before'] },
-  { v: '0.6.66', title: 'Tap to hit, and life bars only on hurt monsters', items: [
+  { v: '0.6.66', date: '2026-11-17', kind: 'better', themes: ['creatures'], title: 'Tap to hit, and life bars only on hurt monsters', items: [
     'With the sword in your hand, tap a close monster to hit it once. Before, you had to hold. Holding still keeps hitting',
     'A monster shows its life bar only after it has been hit'] },
-  { v: '0.6.65', title: 'Word scrambles, and a quiz report for parents', items: [
+  { v: '0.6.65', date: '2026-11-17', kind: 'new', themes: ['learning', 'grownups'], title: 'Word scrambles, and a quiz report for parents', items: [
     'Quiz friends now also ask you to spell a word: a picture shows what it is, and its letters are mixed up',
     'Tap the letters in the right order. Tap a letter you placed to take it back',
     'A right word gives 5 gems, or 2 gems after a wrong try. After two wrong tries the first letter is put in place for you',
     'About half the questions are words and half are maths',
     'For parents: the parent area shows how many questions were seen and answered right, for maths and for words'] },
-  { v: '0.6.64', title: 'Life bars for monsters', items: [
+  { v: '0.6.64', date: '2026-11-17', kind: 'new', themes: ['creatures'], title: 'Life bars for monsters', items: [
     'Every monster has a small life bar over its head. It shows how much health the monster has left',
     'The bar is green at first, turns yellow as the monster gets weaker, and red when it is nearly defeated'] },
-  { v: '0.6.63', title: 'Quiz friends', items: [
+  { v: '0.6.63', date: '2026-11-17', kind: 'new', themes: ['learning'], big: true, title: 'Quiz friends', items: [
     'Now and then a friendly owl, turtle or robot walks up to you with a "?" over its head and waves',
     'Tap it to get one easy maths question with three answers. A right answer gives 5 gems, or 2 gems after a wrong try',
     'A wrong answer takes nothing away: try again, and after two tries a picture helps you',
     'There is no timer. Tap "Not now" if you want to keep playing',
     'Settings has a "Quiz friends" switch to turn them off or on'] },
-  { v: '0.6.62', title: 'Building on phones, and room in a full bag', items: [
+  { v: '0.6.62', date: '2026-11-17', kind: 'better', themes: ['settings'], title: 'Building on phones, and room in a full bag', items: [
     'Bag full? Open the bag and tap Drop next to a block or a monster part. One goes on the ground nearby, where you can pick it up again for 5 minutes. Gems, tools and weapons cannot be dropped',
     'With a block in your hand, tap the side or top of a block to build there. Before, a tap only tried to dig, so touch screens could not build'] },
-  { v: '0.6.61', title: 'Sounds and music', items: [
+  { v: '0.6.61', date: '2026-11-17', kind: 'new', themes: ['settings'], title: 'Sounds and music', items: [
     'Sounds for digging, building, gems, jumping, landing, sword swings and hits, fireballs, teleporting, water, broken gear and buttons',
     'Calm classical music plays while you play: "Morning Mood" by Edvard Grieg',
     'Change how loud they are in Settings, with the Sounds and Music sliders'] },
-  { v: '0.6.60', title: 'Hand buttons, and getting ready for sound', items: [
+  { v: '0.6.60', date: '2026-11-17', kind: 'new', themes: ['settings'], title: 'Hand buttons, and getting ready for sound', items: [
     'Quit has moved into Settings: the "Quit the game" button is at the bottom',
     'Tablets and phones: two hand buttons above JUMP show quick bar slots 1 and 2. Tap one to hold that item',
     'A Spell button casts the fireball. It replaces the FIRE button',
     'Tap a close monster to swing a sword that is on a hand button, even with the pickaxe in your hand',
     'Settings has Sounds and Music sliders, and a list of music and sound credits',
     'The sounds and the music themselves arrive in a later version'] },
-  { v: '0.6.59', title: 'Quit the game', items: [
+  { v: '0.6.59', date: '2026-11-13', kind: 'new', themes: ['settings'], title: 'Quit the game', items: [
     'New Quit button at the top, under Settings. It asks first, then saves your game and closes it',
     'On a computer, Esc opens the same question (Esc still closes the bag or Settings first)',
     'On Android, the phone\'s Back button opens the question too, and Save and quit closes the app'] },
-  { v: '0.6.58', title: 'Moving monsters, new scenery', items: [
+  { v: '0.6.58', date: '2026-11-13', kind: 'better', themes: ['creatures', 'world'], title: 'Moving monsters, new scenery', items: [
     'The Imp and the Spike Beast now move their legs, arms and head when they walk and look around when they stand',
     'Fixed: only one Imp and one Spike Beast could be seen at a time. Now every one of them shows',
     'The other monsters swing their arms and legs when they walk',
     'New scenery made in the game: cactuses in the desert, ice crystals and snowmen in the tundra, pumpkins in the grassland and forest'] },
-  { v: '0.6.57', title: 'Phone controls', items: [
+  { v: '0.6.57', date: '2026-11-11', kind: 'new', themes: ['settings'], title: 'Phone controls', items: [
     'New: a thumb stick to walk. Push it a little to walk slowly, all the way to run',
     'On phones, held either way, the buttons are smaller and fit the screen',
     'On phones, the quick bar and power meters are hidden. Tap the button at the top left to show them; choosing a tool hides them again'] },
-  { v: '0.6.56', title: 'Safer shared worlds', items: [
+  { v: '0.6.56', date: '2026-11-11', kind: 'better', themes: ['together', 'grownups'], title: 'Safer shared worlds', items: [
     'Shared worlds are better protected: a world can only be opened or saved with its code',
     'The game no longer keeps a code on the device to count play. Each visit is counted on its own'] },
-  { v: '0.6.55', title: 'Standing still', items: [
+  { v: '0.6.55', date: '2026-11-10', kind: 'fixed', themes: ['heroes'], title: 'Standing still', items: [
     'Fixed: the character\'s head bobbed up and down while standing still. The landing squash now happens only when the character really lands'] },
-  { v: '0.6.54', title: 'Steady picture', items: [
+  { v: '0.6.54', date: '2026-11-10', kind: 'fixed', themes: ['settings'], title: 'Steady picture', items: [
     'Fixed: the ground and the character shook slightly while moving. The world is now drawn steadily, and the camera follows smoothly even when the device is busy'] },
-  { v: '0.6.53', title: 'Biomes', items: [
+  { v: '0.6.53', date: '2026-11-04', kind: 'new', themes: ['world'], title: 'Biomes', items: [
     'The world is split into biomes (desert, savanna, rainforest, grassland, forest, taiga, tundra) that blend into each other across the world',
     'Deserts are sand, tundra is snow (new snow block), and each biome has its own trees and plants'] },
-  { v: '0.6.52', title: 'Lighter scenery, performance readout', items: [
+  { v: '0.6.52', date: '2026-11-04', kind: 'better', themes: ['world'], title: 'Lighter scenery, performance readout', items: [
     'Scenery is stored more compactly and is drawn only near the player',
     'Add ?perf=1 to the page address to see frame rate and memory in the console (stays on your device)'] },
-  { v: '0.6.51', title: 'Water puts out fireballs', items: [
+  { v: '0.6.51', date: '2026-11-04', kind: 'better', themes: ['creatures'], title: 'Water puts out fireballs', items: [
     'A fireball that reaches water fizzles out in a puff of steam, with no blast and no damage',
     'Enemies still take the blast when a fireball hits them'] },
-  { v: '0.6.50', title: 'Trees, bushes and scenery on the grass', items: [
+  { v: '0.6.50', date: '2026-11-03', kind: 'new', themes: ['world'], title: 'Trees, bushes and scenery on the grass', items: [
     'Trees, bushes, grass tufts, flowers, mushrooms, stones and stumps from the free CC0 Low Poly Nature Pack by flo-bit now grow on the grass',
     'Scenery does not block walking or digging; it is decoration only',
     'Fireballs aimed at water now burst on the water instead of passing through it'] },
-  { v: '0.6.49', title: 'Fireball hits the block you click', items: [
+  { v: '0.6.49', date: '2026-11-03', kind: 'better', themes: ['creatures'], title: 'Fireball hits the block you click', items: [
     'A right-click fireball now flies straight at the block or enemy you click, so it lands where you aimed'] },
-  { v: '0.6.48', title: 'Fireball aims at what you click', items: [
+  { v: '0.6.48', date: '2026-11-03', kind: 'better', themes: ['creatures'], title: 'Fireball aims at what you click', items: [
     'A fireball flies to the point you click or tap, and it follows an enemy you hit. It lasts long enough to reach it',
     'Fire sparks burst where a fireball lands. Any part of an enemy\'s body counts as a hit'] },
-  { v: '0.6.47', title: 'Fireball controls', items: [
+  { v: '0.6.47', date: '2026-11-03', kind: 'new', themes: ['creatures', 'settings'], title: 'Fireball controls', items: [
     'Right-click on a computer casts a fireball when the fireball is the selected quick bar item. Otherwise right-click still places a block',
     'Tablets and phones get a FIRE button to the right of the quick bar (shown with on-screen controls on, once you have learned the fireball)'] },
-  { v: '0.6.46', title: 'Climbing out of water', items: [
+  { v: '0.6.46', date: '2026-11-02', kind: 'fixed', themes: ['travel'], title: 'Climbing out of water', items: [
     'Fixed: from the water you could not get out onto a shore. Now, holding jump against the shore lifts you over the edge'] },
-  { v: '0.6.45', title: 'Durability, gear and enemy parts', items: [
+  { v: '0.6.45', date: '2026-11-02', kind: 'new', themes: ['creatures', 'gems'], title: 'Durability, gear and enemy parts', items: [
     'Pickaxes and weapons have durability. A pickaxe wears by one each block it digs; a weapon wears by one each hit. At zero it breaks',
     'Enemies drop parts (ears, horns, hides...) and sometimes gear: weapons and armour, with better gear from stronger enemies',
     'Armour is in the bag with durability. It does nothing yet'] },
-  { v: '0.6.44', title: 'Enemy names, health and weaknesses', items: [
+  { v: '0.6.44', date: '2026-11-02', kind: 'new', themes: ['creatures'], title: 'Enemy names, health and weaknesses', items: [
     'Each enemy has its own name, power level, health and toughness. Some are weak to fire (goblins, brutes, hood goblins) or to holy light (imps, spear imps)',
     'The sword hits for your Fighting level; each hit takes health off, and an enemy is defeated at zero health',
     'Fireball hurts every enemy inside its burst. Enemies weak to fire take double damage'] },
-  { v: '0.6.43', title: 'Swimming and the first magic skill', items: [
+  { v: '0.6.43', date: '2026-11-02', kind: 'new', themes: ['travel', 'creatures'], title: 'Swimming and the first magic skill', items: [
     'Water: you swim. In water you move slower and sink slowly. Hold jump to swim up',
     'At Fighting level 2 you unlock magic and choose a skill. The first skill is Fireball',
     'Fireball: tap the screen (or press F) to shoot. It defeats the monsters it hits. Level 2 magic makes a bigger ball and a wider burst'] },
-  { v: '0.6.42', title: 'Lakes, sand and a 4000 x 4000 land', items: [
+  { v: '0.6.42', date: '2026-11-02', kind: 'new', themes: ['world'], title: 'Lakes, sand and a 4000 x 4000 land', items: [
     'Water fills low places: lakes and the sea, with sand on the shore. You can wade in water, and dig or build under it',
     'The playable land is 4000 x 4000 blocks around the start point',
     'Land is drawn in chunks around the player and loads a few chunks at a time, so the game does not freeze while you walk'] },
-  { v: '0.6.41', title: 'Saved games list fixed', items: [
+  { v: '0.6.41', date: '2026-11-02', kind: 'fixed', themes: ['settings'], title: 'Saved games list fixed', items: [
     'Saved games made since version 0.6.34 are listed again at start (they were hidden by mistake)'] },
-  { v: '0.6.40', title: 'Taller mountains and deeper valleys', items: [
+  { v: '0.6.40', date: '2026-11-02', kind: 'new', themes: ['world'], title: 'Taller mountains and deeper valleys', items: [
     'The world is 96 blocks tall: higher mountains and deeper valleys and canyons',
     'Worlds saved in the 0.6.39 height keep their changes'] },
-  { v: '0.6.39', title: 'Sky, sun, clouds and mountains', items: [
+  { v: '0.6.39', date: '2026-11-02', kind: 'new', themes: ['world'], title: 'Sky, sun, clouds and mountains', items: [
     'A sky with a gradient, a sun and drifting clouds',
     'Hills and mountain ranges with sharp ridges; the world is taller',
     'Saved worlds keep their changes'] },
-  { v: '0.6.38', title: 'Enemies start near a loaded game', items: [
+  { v: '0.6.38', date: '2026-11-02', kind: 'fixed', themes: ['creatures'], title: 'Enemies start near a loaded game', items: [
     'When a saved game is opened, the first enemies now appear where the player is, not at a random spot'] },
-  { v: '0.6.37', title: 'Fix: game would not start after a saved game was chosen', items: [
+  { v: '0.6.37', date: '2026-11-02', kind: 'fixed', themes: ['settings'], title: 'Fix: game would not start after a saved game was chosen', items: [
     'Fixed a bug from version 0.6.34 that stopped the game from showing the world: some game settings and the bag were missing', ],
   },
-  { v: '0.6.36', title: 'Errors shown on screen', items: [
+  { v: '0.6.36', date: '2026-11-02', kind: 'better', themes: ['settings'], title: 'Errors shown on screen', items: [
     'If something goes wrong, the error message appears at the bottom of the screen instead of failing silently'] },
-  { v: '0.6.35', title: 'World status for support', items: [
+  { v: '0.6.35', date: '2026-11-02', kind: 'new', themes: ['grownups'], title: 'World status for support', items: [
     'The parent area shows the world status (seed, blocks drawn, player position, ground height), and drawing errors are logged'] },
-  { v: '0.6.34', title: 'A 400,000 x 400,000 block world', items: [
+  { v: '0.6.34', date: '2026-11-02', kind: 'new', themes: ['world'], title: 'A 400,000 x 400,000 block world', items: [
     'The world is now 400,000 blocks wide. Land is made on demand from the seed, so walking anywhere works',
     'Only the blocks you change are saved and shared. Old 40 x 40 saves and shared worlds move into the middle of the new world',
     'Only the blocks near you are drawn, and blocks buried in the ground are skipped'] },
-  { v: '0.6.33', title: 'A new random island for every new game', items: [
+  { v: '0.6.33', date: '2026-11-02', kind: 'new', themes: ['world'], title: 'A new random island for every new game', items: [
     'Every new game gets its own island: hills, caves and gems are different each time',
     'The land slopes down toward the rim, so the island edge looks like land instead of a straight wall'] },
-  { v: '0.6.32', title: 'Saved games list layout fix', items: [
+  { v: '0.6.32', date: '2026-11-02', kind: 'fixed', themes: ['settings'], title: 'Saved games list layout fix', items: [
     'Fixed the saved games list at start, which was squeezed into a narrow column'] },
-  { v: '0.6.31', title: 'Clearer saved games list', items: [
+  { v: '0.6.31', date: '2026-11-02', kind: 'better', themes: ['settings'], title: 'Clearer saved games list', items: [
     'The start menu shows each saved game as a card: name, world code and last played time, with Play and Delete under it'] },
-  { v: '0.6.30', title: 'Safety limit of 100 saved games on the device', items: [
+  { v: '0.6.30', date: '2026-11-02', kind: 'better', themes: ['settings'], title: 'Safety limit of 100 saved games on the device', items: [
     'Up to 100 saved games on this device. A safety limit; the start menu says when it is reached'] },
-  { v: '0.6.29', title: 'One free cloud save; unlimited saves on the device', items: [
+  { v: '0.6.29', date: '2026-11-02', kind: 'new', themes: ['settings'], title: 'One free cloud save; unlimited saves on the device', items: [
     'Saved games on this device are unlimited',
     'The cloud save holds one game per parent account. Automatic saves never replace a different game',
     'Pressing Save now asks before it replaces the game in the cloud'] },
-  { v: '0.6.28', title: 'Parents can delete the cloud save', items: [
+  { v: '0.6.28', date: '2026-11-02', kind: 'new', themes: ['grownups'], title: 'Parents can delete the cloud save', items: [
     'In the parent area, a signed-in parent can delete their cloud save. The game on this device is not changed',
     'After a delete, automatic cloud saves stay off until the parent presses Save now'] },
-  { v: '0.6.27', title: 'Choose a saved game at start', items: [
+  { v: '0.6.27', date: '2026-11-02', kind: 'new', themes: ['settings'], title: 'Choose a saved game at start', items: [
     'When you open the game, your saved games are listed. Pick one to carry on, delete one, or start a new game',
     'Up to 10 saved games on this device. Your old save is kept as the first one',
     'Starting a new game from the bag keeps your other saved games'] },
-  { v: '0.6.26', title: 'Dropped items disappear after 5 minutes', items: [
+  { v: '0.6.26', date: '2026-11-02', kind: 'better', themes: ['gems'], title: 'Dropped items disappear after 5 minutes', items: [
     'Items dropped on the ground (when the bag is full) disappear 5 minutes after they were dropped'] },
-  { v: '0.6.25', title: 'Stuck defeated creatures disappear after 5 minutes', items: [
+  { v: '0.6.25', date: '2026-11-02', kind: 'fixed', themes: ['creatures'], title: 'Stuck defeated creatures disappear after 5 minutes', items: [
     'A defeated creature that is hovering or still falling now sinks and disappears 5 minutes after it was defeated, the same as one lying on the ground'] },
-  { v: '0.6.24', title: 'Enemy log records dug-out bodies', items: [
+  { v: '0.6.24', date: '2026-11-02', kind: 'better', themes: ['creatures'], title: 'Enemy log records dug-out bodies', items: [
     'When the ground under a defeated creature is dug out, the event is recorded in the enemy log (no names, no player codes)'] },
-  { v: '0.6.23', title: 'Defeated creatures no longer hover', items: [
+  { v: '0.6.23', date: '2026-11-02', kind: 'fixed', themes: ['creatures'], title: 'Defeated creatures no longer hover', items: [
     'A defeated creature that lies on a block is placed exactly on top of it, so it no longer hangs in the air'] },
-  { v: '0.6.22', title: 'Fallen creatures fall when ground is dug away', items: [
+  { v: '0.6.22', date: '2026-11-02', kind: 'fixed', themes: ['creatures'], title: 'Fallen creatures fall when ground is dug away', items: [
     'A defeated creature that is left with nothing under it (for example after the ground is dug out) now falls to the ground'] },
-  { v: '0.6.21', title: 'Fallen creatures drop off the map', items: [
+  { v: '0.6.21', date: '2026-11-02', kind: 'fixed', themes: ['creatures'], title: 'Fallen creatures drop off the map', items: [
     'A defeated creature that lands past the edge of the island now falls off the map instead of hanging in the air'] },
-  { v: '0.6.20', title: 'Home page', items: [
+  { v: '0.6.20', date: '2026-11-02', kind: 'new', themes: ['website'], title: 'Home page', items: [
     'The game now lives at its own address (/play/), with a home page at the main address'] },
-  { v: '0.6.19', title: 'Teleport works in the background', items: [
+  { v: '0.6.19', date: '2026-11-02', kind: 'fixed', themes: ['travel'], title: 'Teleport works in the background', items: [
     'The teleport cast finishes on time even when you switch to another tab'] },
-  { v: '0.6.18', title: 'Teleport lands on top of the land', items: [
+  { v: '0.6.18', date: '2026-11-02', kind: 'fixed', themes: ['travel'], title: 'Teleport lands on top of the land', items: [
     'Teleporting now puts you on top of the land, not at the bottom of a hole you dug',
     'Enemies that leave the map are recorded for the grown-up admin log'] },
-  { v: '0.6.17', title: 'Fixes for enemies off the map', items: [
+  { v: '0.6.17', date: '2026-11-02', kind: 'fixed', themes: ['creatures'], title: 'Fixes for enemies off the map', items: [
     'Enemies that fall off the island or get stuck in the air are removed; new ones appear on the grass',
     'A defeated enemy that was in the air falls and lands on the block below it',
     'The teleport button counts down while it is casting'] },
-  { v: '0.6.16', title: 'Easier to close Settings', items: [
+  { v: '0.6.16', date: '2026-11-02', kind: 'better', themes: ['settings'], title: 'Easier to close Settings', items: [
     'Press Esc to close Settings',
     'Tap outside the Settings panel to close it',
     'The Close button is larger'] },
-  { v: '0.6.15', title: 'Teleport to the start', items: [
+  { v: '0.6.15', date: '2026-11-02', kind: 'new', themes: ['travel'], title: 'Teleport to the start', items: [
     'Purple teleport button at the top right takes you back to the start, safely above the ground',
     'Teleporting is free. Cast it for 5 minutes, then wait 1 hour before using it again'] },
-  { v: '0.6.14', title: 'Enemy fixes and corpses', items: [
+  { v: '0.6.14', date: '2026-11-02', kind: 'fixed', themes: ['creatures'], title: 'Enemy fixes and corpses', items: [
     'Enemies stay on the ground while they walk and no longer lift off the blocks',
     'Enemies turn back at the edge of a ledge instead of walking off it',
     'Defeated enemies lie on the ground for 5 minutes, then sink into the ground',
     'Right-click to build with a block from the quick bar, without selecting it first'] },
-  { v: '0.6.13', title: 'Settings screen', items: [
+  { v: '0.6.13', date: '2026-10-30', kind: 'new', themes: ['settings'], title: 'Settings screen', items: [
     'Settings button at the top right shows the game version and what has changed'] },
-  { v: '0.6.12', title: 'Drops when the bag is full', items: [
+  { v: '0.6.12', date: '2026-10-30', kind: 'better', themes: ['gems'], title: 'Drops when the bag is full', items: [
     'When the bag is full, digging still works. The block drops on the ground as a small spinning cube',
     'Walk next to a dropped item to pick it up once there is room in the bag',
     "You can't build where something is on the ground until you pick it up",
     'Up to 40 items can lie on the ground at once',
     'Dropped items stay on this device only' ] },
-  { v: '0.6.11', title: 'Cloud save for grown-ups', items: [
+  { v: '0.6.11', date: '2026-10-29', kind: 'new', themes: ['grownups'], title: 'Cloud save for grown-ups', items: [
     'Grown-ups can save the game to the cloud and load it on another device',
     'Sign-in is for grown-ups only'] },
-  { v: '0.6.10', title: 'Parent area and player review', items: [
+  { v: '0.6.10', date: '2026-10-29', kind: 'new', themes: ['grownups'], title: 'Parent area and player review', items: [
     'A grown-up area with a stats page for seeing play activity'] },
-  { v: '0.6.9', title: 'Enemy movement', items: [
+  { v: '0.6.9', date: '2026-10-29', kind: 'better', themes: ['creatures'], title: 'Enemy movement', items: [
     'Enemies bounce and sway while walking and breathe gently while standing'] },
-  { v: '0.6.8', title: 'Bestiary monsters', items: [
+  { v: '0.6.8', date: '2026-10-29', kind: 'new', themes: ['creatures'], title: 'Bestiary monsters', items: [
     'Imp and Spike Beast enemies now have real 3D models',
     'Models load when first needed; a placeholder block shows until they arrive',
     'Other enemies keep their original shapes'] },
-  { v: '0.6.0', title: 'Save and shared worlds', items: [
+  { v: '0.6.0', date: '2026-10-29', kind: 'new', themes: ['together'], title: 'Save and shared worlds', items: [
     'Your character and world save on this device automatically',
     'Reopening the game restores your name, bag, quick bar, power levels, position, and the world',
     'The bag has "Start a new game" (asks first, then erases saved progress on this device)'] },
-  { v: '0.5.1', title: 'Phone layout', items: [
+  { v: '0.5.1', date: '2026-10-29', kind: 'new', themes: ['settings'], title: 'Phone layout', items: [
     'On phones, the quick bar sits above the controls and fits the screen width'] },
-  { v: '0.5.0', title: 'Quick bar and bag', items: [
+  { v: '0.5.0', date: '2026-10-29', kind: 'new', themes: ['gems'], title: 'Quick bar and bag', items: [
     'Quick bar of 6 slots at the bottom; select with 1-6 or tap',
     'Recent panel on the right: tap an item to put it in the selected slot',
     'Bag (B key or button): all items, tap one to put it in the selected slot',
     'Pickaxe digs, sword fights, and blocks build, depending on the selected slot',
     'Slime defeats and digging add items to the bag'] },
-  { v: '0.4.0', title: 'Textured world and zoom', items: [
+  { v: '0.4.0', date: '2026-10-29', kind: 'new', themes: ['world'], title: 'Textured world and zoom', items: [
     'Blocks have textures: grass, dirt, stone with cracks, and sparkling gems',
     'Character has a face, hair, shoes, belt, and shading',
     'Mouse wheel and two-finger pinch to zoom',
     'Head turns toward the mouse or finger; drag sideways to turn the world',
     'Slimes to fight: hold on one to attack it, then get Fighting XP and a gem'] },
-  { v: '0.3.0', title: 'Limbs and progressive digging', items: [
+  { v: '0.3.0', date: '2026-10-29', kind: 'new', themes: ['heroes'], title: 'Limbs and progressive digging', items: [
     'Character has head, body, arms, legs, and a pickaxe',
     'Digging is held, with a crack that grows as progress builds'] },
-  { v: '0.2.0', title: '3D prototype', items: [
+  { v: '0.2.0', date: '2026-10-29', kind: 'new', themes: ['world'], title: '3D prototype', items: [
     'Walk around a block world, dig, and build',
     'Power meters for digging, building, and inventory',
     'On-screen controls on touch devices, with an on/off toggle'] },
-  { v: '0.1.0', title: '2D prototype', items: [
+  { v: '0.1.0', date: '2026-10-29', kind: 'new', themes: ['world'], title: '2D prototype', items: [
     'First playable prototype'] },
 ];
+
+// ---- What has changed in Settings (SPEC-161 part G) ----
+// Settings shows the last WN_GAME_LAST versions, grouped by week (This week, Last week, then the dates), each with its kind,
+// newest first, the first group open; "See every change on the website" opens What is new on dreneric.com in the device's
+// browser (Nicola, 12 Dec 2026: "It can link out of the game"). Website-only lines (web) never show here (SPEC-058).
+const WN_GAME_LAST = 10;   // versions in the game's list (the website shows every one)
+const WN_SITE_PAGE = 'https://dreneric.com/release-notes.html';
+const WN_KIND_COLOUR = { new: '#2e852e', better: '#2f6fb3', fixed: '#7a4fc4' };
+const wnKindWord = k => k === 'fixed' ? txtK('Fixed') : k === 'better' ? txtK('Better') : txtK('New');
+function wnDayWords(ms) {
+  try { return new Intl.DateTimeFormat(langLoaded === 'en' ? 'en-GB' : langLoaded, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(ms)); }
+  catch (e) { return new Date(ms).toISOString().slice(0, 10); }
+}
+// The groups: [{ label, list }], weeks Monday to Sunday counted from today (Toronto day of the shared clock)
+function wnGameGroups(now = trustedNow(), list = GAME_HISTORY) {
+  const DAY = 864e5, mon = t => t - ((new Date(t).getUTCDay() + 6) % 7) * DAY, w0 = mon(Date.parse(torontoDay(now) + 'T00:00:00Z')), out = [];
+  for (const h of list.slice(0, WN_GAME_LAST)) {
+    const m = mon(Date.parse(h.date + 'T00:00:00Z')), k = Math.max(0, Math.round((w0 - m) / (7 * DAY)));
+    const label = k === 0 ? txtK('This week') : k === 1 ? txtK('Last week') : txtK('{0} to {1}', [wnDayWords(m), wnDayWords(m + 6 * DAY)]);
+    const g = out[out.length - 1];
+    if (g && g.k === k) g.list.push(h); else out.push({ k, label, list: [h] });
+  }
+  return out;
+}
+function wnGameHtml() {
+  return wnGameGroups().map((g, i) => `<details class="wnWeek"${i === 0 ? ' open' : ''} style="margin-top:8px"><summary style="cursor:pointer;padding:8px 0;font-weight:600">${esc(g.label)}</summary>` +
+    g.list.map(h => `<div style="margin-top:10px"><b>${esc(h.v)}: ${esc(h.title)}</b> <span class="wnKind" data-kind="${h.kind}" style="display:inline-block;border-radius:999px;padding:0 10px;font-size:13px;font-weight:700;color:#fff;background:${WN_KIND_COLOUR[h.kind]}">${esc(wnKindWord(h.kind))}</span>` +
+      `<ul style="margin:6px 0 0 18px;padding:0">${h.items.map(x => `<li style="margin:3px 0">${esc(x)}</li>`).join('')}</ul></div>`).join('') + `</details>`).join('') +
+    `<button id="settingsWhatsNew" style="margin:14px 0 4px;min-height:48px;padding:8px 16px;font-size:16px;cursor:pointer">${txtK('See every change on the website')}</button>`;
+}
+// Opens What is new in the browser (in the app, the phone's browser), like Get help's pages (SPEC-081)
+function wnOpenSite() {
+  logEvent('help_centre', 'open whatsnew game');
+  const C = window.Capacitor;
+  try { if (C && C.isNativePlatform && C.isNativePlatform()) location.assign(appSiteUrl(WN_SITE_PAGE)); else window.open(WN_SITE_PAGE, '_blank', 'noopener'); } catch (e) {}
+}
+// ---- end of what has changed in settings ----
 
 const settingsEl = document.getElementById('settings');
 let settingsOpen = false;
@@ -13115,10 +13156,7 @@ function renderSettings() {
     txtK('<div style="margin-top:10px"><b>Game version {0}</b>', [esc(VERSION)]) + `${updLine() ? `<div id="updLine" style="font-size:14px;opacity:.85;margin-top:2px">${esc(updLine())}</div>` : ''}</div>` +
     // The list of changes is folded away, so the Quit button below is easy to reach
     `<details><summary style="cursor:pointer;padding:12px 0;opacity:.85">${txtK('What has changed, newest first')}</summary>` +
-    GAME_HISTORY.map(h =>
-      `<div style="margin-top:14px"><b>${esc(h.v)}: ${esc(h.title)}</b>` +
-      `<ul style="margin:6px 0 0 18px;padding:0">${h.items.map(i => `<li style="margin:3px 0">${esc(i)}</li>`).join('')}</ul></div>`
-    ).join('') + `</details>` +
+    wnGameHtml() + `</details>` +
     // Controls (0.6.300, SPEC-144 part B): every key, touch and controller button, opening on the device in use
     `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#127918; ${esc(CTL_TEXT.row)}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${esc(CTL_TEXT.rowLine)}</div></div>` +
     `<button id="settingsCtl" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">${esc(CTL_TEXT.open)}</button></div>` +
@@ -13157,6 +13195,7 @@ settingsEl.addEventListener('click', e => {
   else if (e.target.closest('#settingsGrown')) { toggleSettings(false); openParentGated(); }   // SPEC-061
   else if (e.target.closest('#settingsAge')) { toggleSettings(false); ageChange().catch(er => logError(er, 'age change')); }   // CF-022
   else if (e.target.closest('#settingsHelp')) { toggleSettings(false); helpOpen(); }   // SPEC-081
+  else if (e.target.closest('#settingsWhatsNew')) wnOpenSite();   // SPEC-161 part G
   else if (e.target.closest('#settingsCtl')) { sfx('tap'); ctlScreen(ctlDefaultTab()); }   // SPEC-144
   else if (e.target.closest('#ctlBack')) { sfx('tap'); ctlScreen(null); }
   else if (e.target.closest('[data-ctltab]')) { sfx('tap'); ctlScreen(e.target.closest('[data-ctltab]').dataset.ctltab); }
@@ -28005,7 +28044,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.356';
+const VERSION = '0.6.357';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

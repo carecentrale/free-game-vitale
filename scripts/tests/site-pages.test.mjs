@@ -26,8 +26,8 @@ test('the release notes page is up to date (run: node scripts/site-pages.mjs)', 
 });
 
 test('the release notes page shows the newest version and escapes its text', () => {
-  const page = releaseNotesPage([{ v: '9.9.9', title: 'A <b> & "test"', items: ['One <i>item</i>'] }]);
-  assert.match(page, /<span class="ver">9\.9\.9<\/span> A &lt;b&gt; &amp; &quot;test&quot;/);
+  const page = releaseNotesPage([{ v: '9.9.9', date: '2026-12-15', kind: 'new', themes: ['world'], title: 'A <b> & "test"', items: ['One <i>item</i>'] }]);
+  assert.match(page, /<span>9\.9\.9<\/span> A &lt;b&gt; &amp; &quot;test&quot;/);   // SPEC-161: the version mark is styled by the page (.wn section h3>span)
   assert.match(page, /<li>One &lt;i&gt;item&lt;\/i&gt;<\/li>/);
   assert.ok(!page.includes('<i>item'));
 });

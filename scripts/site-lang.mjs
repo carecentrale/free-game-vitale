@@ -31,7 +31,7 @@ export const SITE_PERSON = ['www/privacy.html', 'www/terms.html', 'www/providers
 export function siteKind(file) {
   if (file === 'www/index.html' || file === 'www/help/playing/index.html') return 'w';
   if (SITE_PERSON.includes(file)) return 'wp';
-  if (file.startsWith('www/help/') || ['www/release-notes.html', 'www/contact.html', 'www/teachers.html'].includes(file)) return 'wg';
+  if (file.startsWith('www/help/') || file.startsWith('www/whats-new/') || ['www/release-notes.html', 'www/contact.html', 'www/teachers.html'].includes(file)) return 'wg';
   return null;
 }
 // Lines added to translated pages only

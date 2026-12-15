@@ -152,7 +152,11 @@ test('done when 1: rating is mentioned only in the parent area: not on a child\'
   const entry = new Function('return [' + hist.slice(hist.indexOf("{ v: '0.6.130'")) + ']')()[0];
   assert.doesNotMatch(entry.title + entry.items.join(' '), /\brat(e|ing)\b/i, 'a child can read Settings');
   assert.match(entry.web.join(' '), /Google Play page from the parent area to rate it/);
-  assert.match(game, /GAME_HISTORY\.map\(h =>\s*`<div style="margin-top:14px"><b>\$\{esc\(h\.v\)\}: \$\{esc\(h\.title\)\}<\/b>` \+\s*`<ul[^`]*>\$\{h\.items\.map/, 'Settings shows title and items, never the web lines');
+  // SPEC-161 part G: Settings shows the last 10 versions by week (wnGameHtml), with title and items, never the web lines
+  const wn = game.slice(game.indexOf('function wnGameHtml()'), game.indexOf('// ---- end of what has changed in settings ----'));
+  assert.match(wn, /<b>\$\{esc\(h\.v\)\}: \$\{esc\(h\.title\)\}<\/b>[\s\S]*\$\{h\.items\.map/, 'Settings shows title and items');
+  assert.ok(!/\.web\b/.test(wn), 'never the web lines');
+  assert.match(game, /\$\{txtK\('What has changed, newest first'\)\}<\/summary>` \+\s*wnGameHtml\(\)/);
   // the card is only opened from the parent area's opening
   assert.equal((game.match(/rateOpened\(\)/g) || []).length, 2, 'rateOpened is defined once and called once');
   assert.match(game, /panel\.style\.display = 'flex';\s*rateOpened\(\);/, 'called when the parent area opens');
