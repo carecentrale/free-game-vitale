@@ -184,7 +184,7 @@ test('the turn stays within 90 degrees either way (180 in all, Nick 11 Dec 2026)
 test('the owner\'s Catapult range card: every number, the same in the game and the admin page; a wrong one is not used', () => {
   const keys = [...game.matchAll(/\['(cat_[a-z0-9_]+)', 'catapult'/g)].map(m => m[1]);
   const akeys = [...admin.matchAll(/\['(cat_[a-z0-9_]+)', 'catapult'/g)].map(m => m[1]);
-  assert.equal(keys.length, 50); assert.deepEqual(akeys, keys);   // 38 since 0.6.205 (the hut's move by stage), 50 since 0.6.222 (SPEC-111)
+  assert.equal(keys.length, 49); assert.deepEqual(akeys, keys);   // 38 since 0.6.205 (the hut's move by stage), 50 since 0.6.222 (SPEC-111), 49 since SPEC-173 (cat_burn_s became the Fire card's fire_burn_s)
   assert.match(admin, /\['catapult', 'Catapult range', \[\]\]/);
   assert.match(admin, /const CHART_NO_MARK = new Set\(\['jump', 'catapult'/);   // 0.6.243: and 'staff'
   for (const k of keys) assert.match(rules, new RegExp('v\\.' + k + '\\b'), k + ' is read by setCatSettings');

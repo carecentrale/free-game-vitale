@@ -25,6 +25,11 @@ test('every audio file in the build has a row in docs/ASSETS.md, and every row h
 test('every audio row is complete, has an allowed licence and a saved copy of its licence page', () => {
   for (const r of rows) {
     for (const k of COLUMNS) assert.ok(r[k], `${r.file}: "${k}" is empty`);
+    if (/^Own work\b/i.test(r.licence)) {   // SPEC-173: made for the game by the project; its note in docs/licences/ says so
+      assert.ok(r.use !== 'music' && SOUND_KEYS.includes(r.use), `${r.file}: own work is for effects the game knows`);
+      assert.ok(fs.existsSync(path.join(root, 'docs', 'licences', r.licenceCopy)), `${r.file}: docs/licences/${r.licenceCopy} is missing`);
+      continue;
+    }
     assert.match(r.licence, /^(Public domain|CC0|CC BY)\b/i, `${r.file}: licence "${r.licence}" is not public domain, CC0 or CC BY`);
     assert.ok(!/\b(NC|ND|SA)\b/.test(r.licence), `${r.file}: NC, ND and SA licences are not allowed`);
     assert.match(r.source, /^https:\/\//, `${r.file}: the source must be a web address`);

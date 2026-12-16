@@ -61,6 +61,16 @@
       "credit": "Splash sound (drop_002, Interface Sounds pack). Made by Kenney (kenney.nl). Source: https://kenney.nl/assets/interface-sounds. Licence: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/."
     },
     {
+      "file": "sfx/fire-crackle.mp3",
+      "use": "fire_crackle",
+      "credit": "Fire crackle. Made for Adventurers of Drenerics (original work)."
+    },
+    {
+      "file": "sfx/fire-sizzle.mp3",
+      "use": "fire_sizzle",
+      "credit": "Fire put out (sizzle). Made for Adventurers of Drenerics (original work)."
+    },
+    {
       "file": "sfx/break.mp3",
       "use": "break",
       "credit": "Gear breaking sound (impactMetal_medium_001, Impact Sounds pack). Made by Kenney (kenney.nl). Source: https://kenney.nl/assets/impact-sounds. Licence: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/."

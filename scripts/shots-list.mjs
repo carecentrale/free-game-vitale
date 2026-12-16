@@ -112,6 +112,7 @@ export const SITE_PICTURES_OLD = ['home/hero.webp', 'home/dig.webp', 'home/gems.
 //   v: the version    scene: the scene (next: floors down, for the Underhum; ang: the camera's turn)    alt: words for screen readers (English)
 export const wnPicFile = v => 'whats-new/pics/v' + v.replace(/\./g, '-') + '.webp';
 export const WN_PICTURES = [
+  { v: '0.6.360', scene: 'fire', alt: 'A wild tree burns with soft cartoon flames beside the hero, and the grass round it is scorched brown.' },
   { v: '0.6.356', scene: 'roads', alt: 'A road winds over the hills to a castle, and the hero walks along it.' },
   { v: '0.6.349', scene: 'lock', alt: 'The hero is locked on to a monster, with a ring around it.' },
   { v: '0.6.344', scene: 'heroSize', alt: 'The hero stands in front of a castle, just under two blocks tall.' },

@@ -621,6 +621,7 @@
       "key": "calm",
       "landing": "Calm motion"
     },
+    { "id": "fire", "part": "limits", "group": "shows", "name": "Environment: Fire", "line": "Fire in the world: Off keeps fire out of this game; Fire burns everything lets it burn wooden blocks too. Kept in this saved game.", "where": ["game"], "landing": "Fire" },
     {
       "id": "music",
       "part": "limits",

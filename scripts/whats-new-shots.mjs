@@ -68,6 +68,21 @@ async function aboard(page, S, j = 0) {
 }
 
 const SCENES = {
+  // SPEC-173: a tree on fire beside the hero, the fire jumping to a touching tree, the grass scorched round it (midday)
+  fire: async (page, S) => {
+    await at(page, DAY0 + 360000);
+    await standNear(page, S.C, 70);
+    const t = await g(page, () => { const G = window.gameTest, F = G.fire, [x, , z] = G.pos;
+      for (let r = 60; r < 600; r += 20) for (let k = 0; k < 12; k++) { const cx = Math.floor(x + Math.cos(k / 12 * 6.283) * r), cz = Math.floor(z + Math.sin(k / 12 * 6.283) * r);
+        const list = F.trees(cx, cz, 12).filter(t => !F.noStart(t.x, t.z) && t.h >= 6); if (list.length >= 3) return list[0]; }
+      return null; });
+    if (!t) throw new Error('no forest for the fire picture');
+    await g(page, t => { const G = window.gameTest; G.setPos(t.x + 6.5, 95, t.z + 4.5); }, t);
+    await settle(page, 90);
+    await g(page, t => { const G = window.gameTest, [x, , z] = G.pos; let y = 95; while (y > 1 && !G.isSolid(G.blockAt(Math.floor(x), y - 1, Math.floor(z)))) y--; G.setPos(x, y + 0.01, z); G.clearEnemies(); G.fire.light(t.x, t.z, 'hero'); G.fire.tick(0.1, 24); }, t);
+    await lookAt(page, { x: t.x + 0.5, y: t.gy + 1 + t.h * 0.6, z: t.z + 0.5 }, 8, 7);
+    await settle(page, 8);
+  },
   roads: async (page, S) => { await g(page, () => { const G = window.gameTest, r = G.roadSample(0); G.setPos(r.x + 0.5, 95, r.z + 0.5); }); await settle(page, 120); await g(page, () => { const G = window.gameTest, [x, , z] = G.pos; let y = 95; while (y > 1 && !G.isSolid(G.blockAt(Math.floor(x), y - 1, Math.floor(z)))) y--; G.setPos(x, y + 0.01, z); G.clearEnemies(); }); await settle(page, 30); await wide(page, { d: 9, h: 4.5 }); },
   lock: async (page, S) => { await standNear(page, openCastle(S.castles, S.C), 60, 0.4, 0); await page.waitForFunction(() => { const t = window.gameTest; t.stepFrames([0.05]); return t.enemies.length >= 1 || (t.spawnKind('goblin'), false); }, null, { timeout: 60000 }); const e = await g(page, () => { const G = window.gameTest; G.stepFrames(Array(20).fill(0.05)); G.lock.press('keys'); G.lock.face(true); for (let k = 0; k < 10; k++) G.lock.tick(0.1); const [x, , z] = G.pos, en = G.enemies.slice().sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0], d = Math.hypot(en.x - x, en.z - z) || 1; if (d > 7) { G.setPos(en.x - (en.x - x) / d * 6, en.y + 0.5, en.z - (en.z - z) / d * 6); G.stepFrames(Array(5).fill(0.05)); G.lock.press('keys'); G.lock.face(true); for (let k = 0; k < 10; k++) G.lock.tick(0.1); } return { x: en.x, y: en.y + 0.8, z: en.z, locked: !!G.lock.target }; }); console.log('  lock:', e.locked); await lookAt(page, e, 5, 2.4); },
   heroCastle: async (page, S) => heroCastle(page, S),

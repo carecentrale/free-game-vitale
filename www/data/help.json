@@ -1385,6 +1385,29 @@
       "text": [
         "Tap the star button in the book (it says how many more you need) to open Badges, where all your stars are."
       ]
+    },
+    {
+      "id": "fire",
+      "section": "grownups",
+      "title": "Fire in the game",
+      "path": "/help/fire/",
+      "changed": "16 December 2026",
+      "text": [
+        "Can my child burn down someone else's house? No. Fire only burns wild trees, unless the world's owner turns on Fire burns everything in their own world, and it never works in open or Dreneric worlds. You can lock it off in Settings, For grown-ups, Environment.",
+        "Is fire scary or violent? No. Flames are soft and cartoon-like, nobody is ever hurt, and animals simply walk away. With Calm motion on, flames are smaller and do not flicker.",
+        "How do I turn fire off? Settings, For grown-ups (your PIN), Environment, Fire: Off. Your choice wins in every world.",
+        "Do burnt trees come back? Yes, the next day, and the grass turns green again too."
+      ]
+    },
+    {
+      "id": "fire-out",
+      "section": "grownups",
+      "title": "Putting out fire",
+      "path": "/help/fire-out/",
+      "changed": "16 December 2026",
+      "text": [
+        "Rain, snow, or water next to the tree puts it out. A water spell is coming."
+      ]
     }
   ]
 }

@@ -37,11 +37,15 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const who = r => (r.use === 'music' ? 'Performed by ' : 'Made by ') + r.performer;
 
 // One credit line as plain text (Settings shows addresses as text, so nothing leads a child outside the game)
+// Own work (SPEC-173): a sound made for the game by the project has no outside source or licence
+export const ownWork = r => /^Own work\b/i.test(r.licence);
 export function creditText(r) {
+  if (ownWork(r)) return `${r.piece}. Made for Adventurers of Drenerics (original work).`;
   return `${r.piece}${has(r.composer) ? ', by ' + r.composer : ''}. ${who(r)}. Source: ${r.source}. Licence: ${r.licence}, ${r.licenceLink}.${shortened(r) ? ' Shortened for the Game.' : ''}`;
 }
 // The same line for the terms page, with links
 export function creditHtml(r) {
+  if (ownWork(r)) return `<li>${esc(r.piece)}. Made for Adventurers of Drenerics (original work).</li>`;
   return `<li>${esc(r.piece)}${has(r.composer) ? ', by ' + esc(r.composer) : ''}. ${esc(who(r))}. Source: <a href="${esc(r.source)}">${esc(r.source)}</a>. ` +
     `Licence: <a href="${esc(r.licenceLink)}">${esc(r.licence)}</a>.${shortened(r) ? ' Shortened for the Game.' : ''}</li>`;
 }

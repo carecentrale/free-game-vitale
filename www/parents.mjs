@@ -2099,8 +2099,7 @@ const MARKET = [
   ['cat_hut_move_2', 'catapult', 38, 5, 60, false, 'Hut moves at least this far (metres) when rebuilt: Steady stage'],
   ['cat_hut_move_3', 'catapult', 45, 5, 60, false, 'Hut moves at least this far (metres) when rebuilt: Sure Shot stage (the field allows about 45 at most)'],
   ['cat_hut_rebuild', 'catapult', 30, 5, 300, false, 'Hut rebuild time (seconds) after it falls'],
-  ['cat_tree_burn', 'catapult', 1, 0, 1, false, 'Fireballs burn trees (1) or not (0): a burnt tree grows back like a chopped one'],
-  ['cat_burn_s', 'catapult', 4, 1, 20, true, 'Burning time (seconds) before the tree becomes a stump'],
+  ['cat_tree_burn', 'catapult', 1, 0, 1, false, 'Catapult fireballs set trees on fire (1) or not (0): the same fire as the hero fireball (the Fire card, SPEC-173)'],
   ['cat_tip_after', 'catapult', 2, 1, 10, false, 'Misses in a row before a resident gives a tip'],
   ['cat_res_every', 'catapult', 12, 3, 120, false, "Seconds between the residents' practice throws"],
   ['cat_quest_lo', 'catapult', 3, 1, 20, false, 'Daily practice: fewest targets to hit'],
@@ -2126,6 +2125,22 @@ const MARKET = [
   ['cat_pull_step', 'catapult', 0.1, 0.1, 1, true, 'Aiming: the pull moves this much a step (of 10)'],
   ['cat_drag_gain', 'catapult', 0.5, 0.1, 1, true, 'Aiming: a dragged slider moves this share of the finger or mouse (0.5: half as fast)'],
   ['cat_shift_steps', 'catapult', 5, 1, 20, false, 'Aiming: steps for Shift with an arrow key (computer)'],
+  // SPEC-173: the Fire card (owner only). Every change is logged with who and when, can be undone, and marks the economy chart
+  ['fire_on', 'fire', 1, 0, 1, false, 'Fire on (1) or off (0) in every world: fireballs set wild trees on fire'],
+  ['fire_light_cool', 'fire', 3, 0.5, 60, true, 'A hero lights at most one new tree every (seconds)'],
+  ['fire_burn_s', 'fire', 6, 1, 60, true, 'Burning time (seconds) before a tree becomes a dark stump (hero and catapult fireballs)'],
+  ['fire_spread_s', 'fire', 2, 0.2, 30, true, 'Seconds after a tree catches before touching trees catch'],
+  ['fire_spread_gap', 'fire', 1, 0, 4, true, 'Fire jumps to a tree whose crown is at most this many blocks away'],
+  ['fire_chain_max', 'fire', 12, 1, 100, false, 'One fire burns at most this many trees and blocks'],
+  ['fire_scorch_r', 'fire', 3, 0, 8, false, 'Grass scorched within this many blocks of a burning trunk (0: none)'],
+  ['fire_scorch_days', 'fire', 1, 1, 14, false, 'Days before scorched grass is green again'],
+  ['fire_scorch_max', 'fire', 4000, 0, 10000, false, 'Scorched grass blocks kept per world at most (the oldest greens first)'],
+  ['fire_block_s', 'fire', 4, 1, 60, true, 'Fire burns everything: seconds a wooden block burns before it is gone'],
+  ['fire_burning_max', 'fire', 6, 1, 12, false, 'Trees and blocks burning at once at most (more wait their turn)'],
+  ['fire_lights_max', 'fire', 2, 0, 4, false, 'Glow lights for all fires together at most'],
+  ['fire_smoke_max', 'fire', 40, 0, 80, false, 'Smoke puffs at once at most'],
+  ['fire_dreneric', 'fire', 0, 0, 1, false, 'Fire in the Dreneric worlds (1) or not (0); Fire burns everything is never on there'],
+  ['fire_calm_scale', 'fire', 0.6, 0.2, 1, true, 'Calm motion: flames this size, steady'],
   // 0.6.243 (SPEC-106): the Castle staff card (owner only); only the chore's gems are an economy number (a marker on the chart)
   ['town_on', 'towns', 1, 0, 1, false, 'Castle towns on (1) or off (0) in worlds made from now on (never changes a world already made)'],
   ['town_great', 'towns', 50, 0, 100, false, 'Share of castles that are great castles, in new worlds (%; 25 before towns)'],
@@ -2539,7 +2554,7 @@ const MARKET = [
   ['road_straighten_ahead', 'road', 12, 2, 40, false, 'Grid points each straightening step looks ahead (road_straighten_ahead; more: straighter roads, slower to work out)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN', []], ['portal', 'Parent portal', []], ['signin', 'Sign-in', []], ['help', 'Help centre', []], ['purchases', 'Purchases and refunds', []], ['engine', 'Purchase engine and AI costs', []], ['signup', 'Parent sign-up and plans', []], ['products', 'Products', []], ['supporter', 'Supporter packages', ['supporter_chest']], ['heroes', '3D heroes', []], ['quests', 'Quests', ['dungeon']], ['dungeons', 'Dungeons', []], ['puzzles', 'Puzzle rooms', []], ['points', 'Dungeon points', []], ['firstdive', 'First dive', []], ['jump', 'Jumping and climbing', []], ['herosize', 'Hero size', []], ['run', 'Running and stamina', []], ['ctl', 'Game controllers', []], ['lock', 'Lock-on', []], ['catapult', 'Catapult range', []], ['towns', 'Castle towns, new worlds only', []], ['staff', 'Castle staff', ['castle_chore']], ['lives', 'Staff lives, AI', []], ['chats', 'Castle chats, AI', []], ['learning', 'Learning subjects and French', []], ['map', 'Map and travel', ['travel', 'waymark']], ['mirelo', 'Teacher Mirelo, live talks', []], ['worlds', 'Shared worlds', []], ['wanderers', 'Wanderers', []], ['aircrew', 'Sky crew', []], ['skydo', 'Sky things to do', ['sky_chore', 'sky_parcel']], ['moonshop', 'Moon flowers at the Merchant', ['moon']], ['glow', 'Glow lights', []], ['road', 'Roads, natural roads', []], ['skytime', 'Sky and time', ['bead_night']], ['sterrow', 'Sterrow and the Long Glass', []], ['skybook', 'Sky book', []], ['books', 'Collection books', []], ['night', 'Night creatures', []]];
+  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN', []], ['portal', 'Parent portal', []], ['signin', 'Sign-in', []], ['help', 'Help centre', []], ['purchases', 'Purchases and refunds', []], ['engine', 'Purchase engine and AI costs', []], ['signup', 'Parent sign-up and plans', []], ['products', 'Products', []], ['supporter', 'Supporter packages', ['supporter_chest']], ['heroes', '3D heroes', []], ['quests', 'Quests', ['dungeon']], ['dungeons', 'Dungeons', []], ['puzzles', 'Puzzle rooms', []], ['points', 'Dungeon points', []], ['firstdive', 'First dive', []], ['jump', 'Jumping and climbing', []], ['herosize', 'Hero size', []], ['run', 'Running and stamina', []], ['ctl', 'Game controllers', []], ['lock', 'Lock-on', []], ['catapult', 'Catapult range', []], ['fire', 'Fire', []], ['towns', 'Castle towns, new worlds only', []], ['staff', 'Castle staff', ['castle_chore']], ['lives', 'Staff lives, AI', []], ['chats', 'Castle chats, AI', []], ['learning', 'Learning subjects and French', []], ['map', 'Map and travel', ['travel', 'waymark']], ['mirelo', 'Teacher Mirelo, live talks', []], ['worlds', 'Shared worlds', []], ['wanderers', 'Wanderers', []], ['aircrew', 'Sky crew', []], ['skydo', 'Sky things to do', ['sky_chore', 'sky_parcel']], ['moonshop', 'Moon flowers at the Merchant', ['moon']], ['glow', 'Glow lights', []], ['road', 'Roads, natural roads', []], ['skytime', 'Sky and time', ['bead_night']], ['sterrow', 'Sterrow and the Long Glass', []], ['skybook', 'Sky book', []], ['books', 'Collection books', []], ['night', 'Night creatures', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts', worlds: 'worldsParts', mirelo: 'teachLiveParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -2594,7 +2609,7 @@ const OWNER_PART_SEC = {
   purchases: 'money', engine: 'money', signup: 'money', products: 'money', supporter: 'money',
   vendors: 'gems', moonshop: 'gems', missions: 'gems', dyes: 'gems', blacksmith: 'gems', alchemist: 'gems', tailor: 'gems', boatmaker: 'gems', castle: 'gems', selling: 'gems', badges: 'gems',
   trees: 'tuning', heroes: 'tuning', quests: 'tuning', dungeons: 'tuning', puzzles: 'tuning', points: 'tuning', firstdive: 'tuning', jump: 'tuning', herosize: 'tuning', run: 'tuning', ctl: 'tuning', lock: 'tuning',
-  catapult: 'tuning', towns: 'tuning', staff: 'tuning', map: 'tuning', sky: 'tuning', aircrew: 'tuning', skydo: 'tuning', wanderers: 'tuning', glow: 'tuning', road: 'tuning', skytime: 'tuning', sterrow: 'tuning', skybook: 'tuning', books: 'tuning', night: 'tuning',
+  catapult: 'tuning', fire: 'tuning', towns: 'tuning', staff: 'tuning', map: 'tuning', sky: 'tuning', aircrew: 'tuning', skydo: 'tuning', wanderers: 'tuning', glow: 'tuning', road: 'tuning', skytime: 'tuning', sterrow: 'tuning', skybook: 'tuning', books: 'tuning', night: 'tuning',
   lives: 'content', chats: 'content', learning: 'content', mirelo: 'content', story: 'content',
   rate: 'site', help: 'site',
 };

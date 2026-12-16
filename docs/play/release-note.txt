@@ -1,2 +1,2 @@
-The Ringbook and Sky book are tidier: one count, four big pages, and a star button that shows how close your next badge is.
-Things you have not found yet are pale or dark shapes in their place. Some far-sky things belong to other worlds: the Sky book shows them as "+2 in other skies".
+Fire! Your fireball now sets wild trees alight, and the fire jumps to trees that touch. Rain, snow and water put it out, and the trees grow back the next day.
+Nobody is ever hurt by fire, and it never burns what you build unless your world's owner turns on Fire burns everything. Settings has a new Environment screen with the fire switches, and grown-ups can turn fire off.

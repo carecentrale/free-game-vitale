@@ -738,6 +738,9 @@ test('a fireball cast at a tree bursts on the tree instead of flying through it'
     assert.ok(end.gone, 'the fireball should be gone');
     assert.ok(end.t < end.life, 'it burst before its time ran out: ' + JSON.stringify(end));
     assert.ok(Math.hypot(end.x - r.cx, end.z - r.cz) < r.w / 2 + 0.8, 'it burst at the trunk, not past it: ' + JSON.stringify({ end, r }));
+    const fire = await page.evaluate(() => window.gameTest.fire.state());   // SPEC-173: and the tree caught fire
+    assert.equal(fire.burning.length, 1, 'the tree caught fire: ' + JSON.stringify(fire));
+    assert.ok(Math.hypot(+fire.burning[0].split(',')[0] + 0.5 - r.cx, +fire.burning[0].split(',')[1] + 0.5 - r.cz) < 1.5, 'the tree it hit');
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { saves: [fightLevel2Game()] }));
 
@@ -6522,6 +6525,151 @@ test('Chopping trees: hold on a tree to chop it; by hand is slower than with an 
     assert.ok(r.hand.secs > r.axe.secs * 2.5, 'by hand takes longer ' + r.hand.secs + ' vs ' + r.axe.secs);
     assert.equal(r.hand.live, false); assert.equal(r.hand.eaten, true, 'a stump, growing back');
     assert.ok(r.axe.woodAll >= r.hand.wood + r.axe.wood, 'any wood counts as wood');
+    assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
+  }));
+// ---- SPEC-173: fire in the world ----
+// Finds a forest spot with a tree whose crown touches another's (and one standing apart), near the start
+const fireSpot = () => {
+  const g = window.gameTest, F = g.fire, C = 200000;
+  const gapOf = (a, b) => Math.hypot(a.x + (a.two ? 1 : 0.5) - b.x - (b.two ? 1 : 0.5), a.z + (a.two ? 1 : 0.5) - b.z - (b.two ? 1 : 0.5)) - a.crown - b.crown;
+  for (let rr = 20; rr < 1500; rr += 37) for (let k = 0; k < 24; k++) {
+    const x = Math.floor(C + Math.cos(k / 24 * 6.283) * rr), z = Math.floor(C + Math.sin(k / 24 * 6.283) * rr);
+    const list = F.trees(x, z, 14).filter(t => !F.noStart(t.x, t.z));
+    for (const a of list) {
+      const touch = list.filter(b => b !== a && gapOf(a, b) <= 1);
+      const apart = list.filter(b => b !== a && gapOf(a, b) > 2 && touch.every(t => gapOf(t, b) > 2));
+      if (touch.length && apart.length) return { a, touch: touch.map(t => [t.x, t.z]), apart: apart.map(t => [t.x, t.z]) };
+    }
+  }
+  return null;
+};
+test('SPEC-173: a fireball lights a wild tree; touching trees catch after 2 s and one apart does not; burnt trees become dark stumps that grow back; world-made grass is scorched; the caps hold; rain and water put fire out; the switches decide', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest.trees.ready(), null, { timeout: 60000 });
+    const r = await page.evaluate(`(${fireSpot})()`);
+    assert.ok(r, 'a spot with touching trees near the start');
+    const out = await page.evaluate(async (r) => {
+      const g = window.gameTest, F = g.fire, o = {};
+      g.setPos(r.a.x + 5.5, 90, r.a.z + 0.5);
+      const t0 = performance.now(); while (performance.now() - t0 < 20000 && g.pendingNear(2) > 0) await new Promise(ok => setTimeout(ok, 300));
+      F.clear(); F.cool();
+      o.lit = F.light(r.a.x, r.a.z, 'hero');
+      o.s0 = F.state();
+      F.tick(0.1, 21);   // 2.1 s: the touching trees catch
+      o.s1 = F.state();
+      F.tick(0.1, 42);   // 6.3 s: the first tree is a stump
+      o.s2 = F.state();
+      o.stump = g.trees.stumpAt ? null : null;
+      F.tick(0.2, 200);   // everything burns out
+      o.s3 = F.state();
+      o.tapStump = F.stumpTap(r.a.x, r.a.z);
+      o.scorchOk = o.s1.scorch.every(k => { const [x, y, z] = k.split(',').map(Number); return g.cellAt(x, y, z) === g.T.GRASS; });
+      o.burntAt = F.burntAt(r.a.x, r.a.z);
+      // the record keeps it, and reads it back
+      o.rec = F.rec();
+      // a grown-up's Off: nothing lights and the child's row is locked
+      F.grown('gOn', false); F.cool();
+      o.offCan = F.state().can; o.offLit = F.light(r.apart[0][0], r.apart[0][1], 'hero');
+      o.envHtml = F.env();
+      F.grown('gOn', true); F.cool();
+      // the chain stops at 12 and at most 6 burn at once
+      F.set({ fire_chain_max: 2 }); F.clear(); F.cool();
+      return o;
+    }, r);
+    assert.equal(out.lit, true, 'the tree caught fire');
+    assert.deepEqual(out.s0.burning, [r.a.x + ',' + r.a.z]);
+    for (const [x, z] of r.touch.slice(0, 5)) assert.ok(out.s1.burning.includes(x + ',' + z) || out.s1.waiting.includes(x + ',' + z), 'a touching tree caught: ' + JSON.stringify(out.s1));
+    for (const [x, z] of r.apart) assert.ok(!out.s3.burnt.includes(x + ',' + z), 'a tree apart never burns');
+    assert.ok(out.s1.flames > 1 && out.s1.lights <= 2 && out.s1.smoke <= 40, JSON.stringify(out.s1));
+    assert.ok(out.s2.burnt.includes(r.a.x + ',' + r.a.z), 'after 6 s it is a burnt stump');
+    assert.deepEqual(out.s3.burning, []); assert.deepEqual(out.s3.waiting, []);
+    assert.ok(Math.max(...out.s1.n) <= 12, 'one fire burns 12 at most');
+    assert.equal(out.tapStump, true, 'a burnt stump has its own line');
+    assert.ok(out.s1.scorch.length > 0 && out.scorchOk, 'world-made grass is scorched and stays grass');
+    assert.ok(out.rec && out.rec.b.length >= 1 && out.rec.o, 'kept with the world: ' + JSON.stringify(out.rec).slice(0, 200));
+    assert.equal(out.offCan, false); assert.equal(out.offLit, false, "a grown-up's Off: nothing lights");
+    assert.match(out.envHtml, /A grown-up turned this off\./);
+    assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
+  }));
+test('SPEC-173: no fire in castles or by roads; a shower stops new fires and puts fire out; water and the water spell hook put it out; 30 trees lit keep 6 burning, 2 lights, 40 puffs; Calm motion flames are steady; Fire burns everything burns only a player\'s wooden block; a message from another device lights the same tree', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest.trees.ready(), null, { timeout: 60000 });
+    const r = await page.evaluate(`(${fireSpot})()`);
+    assert.ok(r, 'a spot with touching trees near the start');
+    const out = await page.evaluate(async (r) => {
+      const g = window.gameTest, F = g.fire, T = g.T, o = {}, W = g.weather;
+      g.setPos(r.a.x + 5.5, 90, r.a.z + 0.5);
+      const t0 = performance.now(); while (performance.now() - t0 < 20000 && g.pendingNear(2) > 0) await new Promise(ok => setTimeout(ok, 300));
+      // castles, castle towns and roads: never (searched near the start)
+      o.castle = null; o.road = null;
+      for (let d = 0; d < 400 && !(o.castle && o.road); d += 2) for (let k = 0; k < 16; k++) {
+        const x = Math.floor(r.a.x + Math.cos(k / 16 * 6.283) * d), z = Math.floor(r.a.z + Math.sin(k / 16 * 6.283) * d), p = F.place(x, z);
+        if (p.castle && !o.castle) o.castle = F.noStart(x, z);
+        if (p.road && !o.road) o.road = [F.noStart(x, z), F.noStart(x + 2, z), F.noStart(x, z + 2)];
+      }
+      // a shower: no new fire inside it, and a fire caught before goes out with the sizzle
+      let wet = null, dry = null;
+      for (let s = 1.8e9; s < 1.8e9 + 86400 * 3 && !(wet && dry); s += 20) { W.at(s * 1000); if (F.shower(r.a.x, r.a.z, r.a.gy)) wet = wet || s; else if (!dry) dry = s; }
+      o.wet = !!wet;
+      if (wet) {
+        W.at(wet * 1000); F.clear(); F.cool(); o.inShower = F.light(r.a.x, r.a.z, 'hero');
+        W.at(dry * 1000); F.clear(); F.cool(); o.dryLit = F.light(r.a.x, r.a.z, 'hero');
+        W.at(wet * 1000); F.tick(0.1, 6); o.afterShower = F.state(); o.sizzle = F.sounds().includes('fire_sizzle');
+        W.at(dry * 1000);
+      }
+      // a water block at the trunk
+      const [bx, bz] = r.apart[0], bt = F.trees(bx, bz, 0)[0];
+      F.clear(); F.cool(); o.waterLit = F.light(bx, bz, 'msg');
+      const wx = bx - 1, wy = bt.gy + 1, was = g.cellAt(wx, wy, bz);
+      g.setWriteBlock(wx, wy, bz, T.WATER); F.tick(0.1, 6); o.afterWater = F.state().burning; g.setWriteBlock(wx, wy, bz, was);
+      // the water spell's hook
+      F.clear(); F.light(r.a.x, r.a.z, 'msg'); o.quenched = F.quench(r.a.x + 0.5, r.a.gy + 2, r.a.z + 0.5, 2, 'spell'); o.afterSpell = F.state().burning;
+      o.events = F.events();
+      // 30 trees lit at once: 6 burn, the rest wait; 2 lights and 40 puffs at most
+      F.clear(); F.set({ fire_chain_max: 100 });
+      const many = F.trees(r.a.x, r.a.z, 40).slice(0, 30); let lit = 0;
+      for (const t of many) if (F.light(t.x, t.z, 'msg')) lit++;
+      o.many = lit; F.tick(0.1, 30); o.caps = F.state();
+      // Calm motion: smaller, steady flames
+      F.clear(); F.light(r.a.x, r.a.z, 'msg'); F.tick(0.1, 10); const a1 = F.flameSize(); F.tick(0.05, 1); const a2 = F.flameSize();
+      g.fx.setCalm(true); F.tick(0.1, 1); const c1 = F.flameSize(); F.tick(0.05, 1); const c2 = F.flameSize(); g.fx.setCalm(false);
+      o.flames = { a1, a2, c1, c2 };
+      F.set({});
+      // Fire burns everything: a wooden block a player put against the trunk burns and is gone; the land-maker's blocks never
+      F.clear(); F.sw({ all: 1, gAll: 1 }); F.cool();
+      const cells = F.cells(r.a.x, r.a.z).filter(([x, y, z]) => g.cellAt(x, y, z) === T.AIR && y === r.a.gy + 1);
+      const [px0, py0, pz0] = cells[0]; g.setWriteBlock(px0, py0, pz0, T.WOOD);
+      o.blocks = F.state().blocks; o.woodOk = F.wood(px0, py0, pz0);
+      F.light(r.a.x, r.a.z, 'hero'); F.tick(0.1, 22); o.blockBurning = F.state().burning.includes(px0 + ',' + py0 + ',' + pz0);
+      F.tick(0.1, 50); o.blockGone = g.cellAt(px0, py0, pz0) === T.AIR;
+      F.sw({ all: 0, gAll: 0 });
+      // another device's message lights the same tree here
+      F.clear(); o.msg = (F.msg({ x: r.apart[0][0], z: r.apart[0][1], a: 0 }), F.state().burning);
+      F.clear();
+      return o;
+    }, r);
+    assert.equal(out.castle, true, 'never in castle grounds (a castle near the start)');
+    assert.deepEqual(out.road, [true, true, true], 'never within 2 blocks of a road');
+    assert.ok(out.wet, 'a shower over the trees within 3 days');
+    {
+      assert.equal(out.inShower, false, 'no new fire inside a shower');
+      assert.equal(out.dryLit, true);
+      assert.deepEqual(out.afterShower.burning, [], 'the shower put it out');
+      assert.ok(out.afterShower.dark.includes(r.a.x + ',' + r.a.z), 'saved in time: still standing, leaves darker');
+      assert.ok(out.sizzle, 'the sizzle');
+    }
+    assert.equal(out.waterLit, true); assert.deepEqual(out.afterWater, [], 'a water block at the trunk puts it out');
+    assert.ok(out.quenched >= 1); assert.deepEqual(out.afterSpell, []);
+    assert.ok(out.events.some(e => /^fire (lit|out)/.test(e)), out.events.join(','));
+    assert.ok(out.many >= 6, 'lit ' + out.many);
+    assert.ok(out.caps.burning.length <= 6, 'at most 6 burning: ' + out.caps.burning.length);
+    assert.ok(out.caps.lights <= 2 && out.caps.smoke <= 40, JSON.stringify(out.caps));
+    assert.ok(out.flames.a1[1] !== out.flames.a1[0] || out.flames.a2[1] !== out.flames.a2[0], 'flames flicker (taller and shorter)');
+    assert.ok(Math.abs(out.flames.c1[1] - out.flames.c1[0]) < 1e-6 && Math.abs(out.flames.c2[1] - out.flames.c2[0]) < 1e-6, 'Calm motion: steady, no flicker');
+    assert.ok(out.flames.c1[0] < out.flames.a1[0], 'Calm motion: smaller');
+    assert.equal(out.blocks, true); assert.equal(out.woodOk, true);
+    assert.equal(out.blockBurning, true, 'a touching wooden block caught'); assert.equal(out.blockGone, true, 'and is gone');
+    assert.deepEqual(out.msg, [r.apart[0][0] + ',' + r.apart[0][1]]);
     assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
   }));
 // ---- 0.6.154: real bushes and stumps in the Canadian lands ----

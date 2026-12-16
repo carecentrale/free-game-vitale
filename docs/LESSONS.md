@@ -216,3 +216,8 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Never change what a land kind makes: a new look is a new kind in `LAND_KINDS` (`LAND_NOW`), recorded as `land` in the world. Old worlds keep their kind, so nothing a child built ends up floating or buried.
 - A new world-record field that an older version would drop on saving goes with a higher `maker` (`ROAD_MAKER`), so versions since 0.6.356 keep the record as it is and show the update card.
 - Tests that check things at fixed spots of a seed (a shore, a road, a castle's hens) pin the land kind they were measured on (`initWorld(seed, gen, gap, town, 1)`).
+
+## Fire and other effects that touch many systems (0.6.360, SPEC-173)
+- Before naming a new block's settings or state, grep the game for the name: `FIRE` was already the fireball list, so the new settings are `FIRE_SET`. A clash only shows as "Identifier has already been declared" for the whole module, and the game does not start.
+- A drawn effect in the world (flames, smoke, ash) is made once at start as an instanced mesh with count 1 below the world, so no shader is learnt during play, and its glow takes places in the one light pool (`mfFrame`'s `shine` list), never a new light.
+- An effect that follows from one shared message (a tree lit at a place) can run on every device from the seed and the shared clock instead of the leader sending each step: fewer messages, same result for everyone.

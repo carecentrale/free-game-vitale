@@ -1,0 +1,2 @@
+Fire sounds for SPEC-173 (www/audio/sfx/fire-crackle.mp3, www/audio/sfx/fire-sizzle.mp3)
+Made for Adventurers of Drenerics by the product manager on 15 Dec 2026, synthesised in code from random noise (a soft low crackle with gentle pops, 2.35 s, made to loop; a short steam hiss, 0.9 s). Original work owned by the project; no outside recording, no outside source and no outside licence. 64 kb/s mono MP3, 44.1 kHz.

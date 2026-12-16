@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.359">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.360">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -1434,6 +1434,33 @@ function biomeIndexAt(x, z) {
 // dates only, no time of day). It is a stump until the next day, then a young tree, then the same tree as before, and
 // it leaves the list. At most 500: past that, the oldest grows back early.
 const eatenTrees = new Map();   // "x,z" -> { x, z, day, back }
+// Fire in the world (SPEC-173): what is kept with the world (its record's `fire`): burnt stumps ("x,z" -> day burnt), scorched
+// grass ("x,y,z" -> the day it greens), trees put out in time ("x,z" -> the day their leaves are green again) and the world
+// owner's two switches ([fire, burns everything]); and with the saved game, this hero's and their grown-up's switches. The
+// rules and the drawing are the block "Fire in the world (SPEC-173)" further down.
+const FIRE_SCORCH_CAP = 10000;
+var fireBurnt = new Map(), fireScorch = new Map(), fireDark = new Map(), fireWorldOpt = null;
+var FIRE_SW = { on: 1, all: 0, gOn: 1, gAll: 0, said: 0 };
+function fireWorldClear() { fireBurnt.clear(); fireScorch.clear(); fireDark.clear(); fireWorldOpt = null; }
+function fireWorldRead(f) {
+  fireWorldClear();
+  if (!f || typeof f !== 'object') return;
+  const ints = (r, n) => Array.isArray(r) && r.length === n && r.every(Number.isInteger);
+  for (const r of (Array.isArray(f.b) ? f.b : []).slice(0, 500)) if (ints(r, 3)) fireBurnt.set(r[0] + ',' + r[1], r[2]);
+  for (const r of (Array.isArray(f.s) ? f.s : []).slice(0, FIRE_SCORCH_CAP)) if (ints(r, 4)) fireScorch.set(r[0] + ',' + r[1] + ',' + r[2], r[3]);
+  for (const r of (Array.isArray(f.d) ? f.d : []).slice(0, 500)) if (ints(r, 3)) fireDark.set(r[0] + ',' + r[1], r[2]);
+  if (Array.isArray(f.o) && f.o.length === 2) fireWorldOpt = [f.o[0] ? 1 : 0, f.o[1] ? 1 : 0];
+}
+function fireWorldRec() {
+  const today = dayNum(), pair = k => k.split(',').map(Number);
+  const b = [...fireBurnt].filter(([k]) => eatenTrees.has(k)).map(([k, d]) => [...pair(k), d]);
+  const sc = [...fireScorch].filter(([, u]) => u > today).map(([k, u]) => [...pair(k), u]);
+  const d = [...fireDark].filter(([, u]) => u > today).map(([k, u]) => [...pair(k), u]);
+  let o = null; try { o = typeof fireRecOpt === 'function' ? fireRecOpt() : fireWorldOpt; } catch (e) { o = fireWorldOpt; }
+  if (!b.length && !sc.length && !d.length && !o) return null;
+  const r = {}; if (b.length) r.b = b; if (sc.length) r.s = sc; if (d.length) r.d = d; if (o) r.o = o;
+  return r;
+}
 // Castle restoration (0.6.117, SPEC-050 H): castle id -> { project id -> { step, gems, blocks, all } }; a world's record is
 // read into restPending first and used the first time it is needed (the restoration code comes later in this file)
 var castleRest = new Map(), restPending = null, restRedraw = false;
@@ -1779,7 +1806,8 @@ function decorAt(x, y, z) {
     const rt = treeSpot(x, z);
     if (rt && rt.gy === y) {
       const look = eatenTrees.size ? treeLook(x, z) : 0;
-      return look === 1 ? { kind: 'stump', was: rt, pick: hash3(x, y, z, seed + 37), rot: hash3(x, y, z, seed + 41) * Math.PI * 2 } : { kind: 'rtree', t: look === 2 ? treeYoung(rt) : rt, pick: 0, rot: hash3(x, y, z, seed + 41) * Math.PI * 2 };
+      if (look !== 1 && fireHide.size && fireHide.has(x + ',' + z)) return null;   // burning now: drawn on its own (SPEC-173)
+      return look === 1 ? { kind: 'stump', was: rt, burnt: fireBurnt.size > 0 && fireBurntAt(x, z), pick: hash3(x, y, z, seed + 37), rot: hash3(x, y, z, seed + 41) * Math.PI * 2 } : { kind: 'rtree', t: look === 2 ? treeYoung(rt) : rt, pick: 0, rot: hash3(x, y, z, seed + 41) * Math.PI * 2 };
     }
   }
   const bi = biomeIndexAt(x, z);
@@ -1796,6 +1824,7 @@ function decorAt(x, y, z) {
     if (r < acc) {
       if (treeTable && (kind === 'pine' || (kind === 'common' && BIOMES[bi].name === 'forest'))) return null;   // the forest's and taiga's old trees: real trees now
       if (kind === 'bush' && bushTable) { const b = bushSpot(x, y, z); if (b) return { kind: 'rbush', t: b, pick: 0, rot: 0 }; }   // real bushes (0.6.154)
+      if ((kind === 'grass' || kind === 'flower') && fireScorch.size && fireScorchedAt(x, y, z)) return null;   // SPEC-173: tufts and small flowers hide on scorched grass
       const look = (kind === 'common' || kind === 'pine' || kind === 'palm') && eatenTrees.size ? treeLook(x, z) : 0;   // eaten by a dragon (0.6.81)
       return { kind: look === 1 ? 'stump' : look === 2 ? 'bush' : kind, pick: hash3(x, y, z, seed + 37), rot: hash3(x, y, z, seed + 41) * Math.PI * 2 };
     }
@@ -5336,7 +5365,7 @@ function initWorld(s, g = GEN_NOW, gap = castleGapNext, town = townNext, lk = LA
   townRec = townClean(town);
   maker = ROAD_MAKER; oldCastles = new Set(); roaded = new Set(); roadNet = null; roadMasks.clear(); upgradedNow = false;   // a new world: land-maker 3 castles from the start, and natural roads (SPEC-150)
   roadSet = roadSetClean(roadSetNext); roaded4 = new Set(); gyMemo.clear(); tunnelMasks.clear(); worldTooNew = null; roadsUpgraded = false;
-  eatenTrees.clear(); castleRest.clear(); restPending = null;
+  eatenTrees.clear(); castleRest.clear(); restPending = null; fireWorldClear();   // fire (SPEC-173)
   skyPlanCache = null; skyChartCache = null;   // sky travel (0.6.140): the plan of this world
   if (typeof catRangeCache !== 'undefined' && catRangeCache) catRangeCache.clear();   // catapult ranges (0.6.195, SPEC-103)
   catWorldN++;   // 0.6.240: ranges drawn for the last world are dropped (updateCatapults)
@@ -5359,6 +5388,7 @@ function encodeWorld() {
   if (maker >= 3 && townRec) { w.town = townClean(townRec); w.oldCastles.push(townWord(townRec)); }   // SPEC-108: kept by older versions too (see townFrom)
   w.sky = [...edited];   // changed chunks that have their sky islands (0.6.140)
   if (eatenTrees.size) w.eaten = [...eatenTrees.values()].map(e => [e.x, e.z, e.day, e.back]);   // trees eaten by dragons (0.6.81)
+  const fr = fireWorldRec(); if (fr) w.fire = fr;   // SPEC-173: burnt stumps, scorched grass, trees put out in time, the owner's fire switches
   if (restoredIds.length) w.restored = restoredIds.slice(-200);   // 0.6.91 (SPEC-038)
   if ((castleRest.size || restPending) && typeof restoreList === 'function') { const r = restoreList(); if (r.length) w.rest = r; }   // castle restoration (0.6.117, SPEC-050 H)
   return w;
@@ -5387,6 +5417,7 @@ function applyWorld(w) {
   upgradeWorld(w);   // land-maker 3 (0.6.81): the list of old-look castles, and roads laid into the changed land once
   skyUpgrade(w);     // sky islands (0.6.140): painted once into empty sky of chunks changed before
   if (Array.isArray(w.eaten)) for (const r of w.eaten.slice(0, 500)) if (Array.isArray(r) && r.length === 4 && r.every(Number.isInteger)) eatenTrees.set(r[0] + ',' + r[1], { x: r[0], z: r[1], day: r[2], back: r[3] });
+  fireWorldRead(w.fire);   // SPEC-173
   restPending = Array.isArray(w.rest) ? w.rest : []; restRedraw = true;   // castle restoration (SPEC-050 H)
   worldTooNew = tooNew;
 }
@@ -8834,7 +8865,7 @@ function setCatSettings(v) {
   CAT.hitR = n(v.cat_hit_r, 2.5);
   CAT.hutHits = [n(v.cat_hut_pumpkin, 3), n(v.cat_hut_rock, 2), n(v.cat_hut_fireball, 1), n(v.cat_hut_cannonball, 1)];
   CAT.hutMove = [n(v.cat_hut_move_1, 30), n(v.cat_hut_move_2, 38), n(v.cat_hut_move_3, 45)];   // 0.6.205: how far a rebuilt hut moves, by the child's stage
-  CAT.rebuild = n(v.cat_hut_rebuild, 30); CAT.burn = n(v.cat_tree_burn, 1); CAT.burnS = n(v.cat_burn_s, 4); CAT.tipAfter = n(v.cat_tip_after, 2); CAT.resEvery = n(v.cat_res_every, 12);
+  CAT.rebuild = n(v.cat_hut_rebuild, 30); CAT.burn = n(v.cat_tree_burn, 1); CAT.tipAfter = n(v.cat_tip_after, 2); CAT.resEvery = n(v.cat_res_every, 12);
   CAT.quest = Number.isFinite(v.cat_quest_lo) && Number.isFinite(v.cat_quest_hi) && v.cat_quest_lo <= v.cat_quest_hi ? [v.cat_quest_lo, v.cat_quest_hi] : [3, 6];
   const b = [v.cat_badge_1, v.cat_badge_2, v.cat_badge_3, v.cat_badge_4]; CAT.badges = up(b) ? b : [10, 25, 50, 100];
   CAT.per = [n(v.cat_per_castle, 1), n(v.cat_per_great, 2)];
@@ -9217,7 +9248,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew || twinGate.out) return;   // twinGate: this hero plays in a newer window   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), bn: bnSave(), wn: wanSave(), mf: mfSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), mx: mapSave(), wm: typeof wmSave === 'function' ? wmSave() : (saved && saved.wm) || null, name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), bn: bnSave(), wn: wanSave(), mf: mfSave(), fire: fireSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), mx: mapSave(), wm: typeof wmSave === 'function' ? wmSave() : (saved && saved.wm) || null, name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: dunSavePos() || [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, subj: subjects, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard && !d.mine).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -10836,7 +10867,7 @@ const AUDIO_BASE = new URL('../audio/', location.href).href;
 const VOL = [0, 0.2, 0.4, 0.6, 0.8, 1];     // the six slider steps: off, 1 to 5
 const MUSIC_QUIETER = 0.5;                  // at equal slider levels the music is quieter than the effects
 const MUSIC_GAP = 4000;                     // pause between two pieces, ms
-const SOUND_KEYS = ['dig', 'place', 'gem', 'jump', 'land', 'swing', 'hit', 'defeat', 'hurt', 'fireball', 'fizzle', 'teleport', 'splash', 'break', 'tap', 'open', 'close'];
+const SOUND_KEYS = ['dig', 'place', 'gem', 'jump', 'land', 'swing', 'hit', 'defeat', 'hurt', 'fireball', 'fizzle', 'teleport', 'splash', 'break', 'tap', 'open', 'close', 'fire_crackle', 'fire_sizzle'];   // fire_*: SPEC-173
 const vol = { sfx: 4, music: 2 };           // first start: Sounds at 4, Music at 2
 try { const v = JSON.parse(localStorage.getItem('kidsgame.audio')); for (const k of ['sfx', 'music']) if (v && Number.isInteger(v[k]) && v[k] >= 0 && v[k] <= 5) vol[k] = v[k]; } catch (e) {}
 let audioStarted = false;                   // true after the first tap or key press
@@ -11804,6 +11835,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.360', date: '2026-12-16', kind: 'new', big: true, themes: ['world', 'grownups'], title: 'Fire!', items: [
+    'Fire! Your fireball now sets wild trees alight, and the fire jumps to trees that touch. Rain, snow and water put it out, and the trees grow back the next day.',
+    'Nobody is ever hurt by fire, and it never burns what you build unless your world\'s owner turns on Fire burns everything. Settings has a new Environment screen with the fire switches, and grown-ups can turn fire off.',
+  ] },
   { v: '0.6.359', date: '2026-12-16', kind: 'better', themes: ['world', 'learning'], title: 'A calmer nature book', items: [
     'The Ringbook and Sky book are tidier: one count, four big pages, and a star button that shows how close your next badge is.',
     'Things you have not found yet are pale or dark shapes in their place. Some far-sky things belong to other worlds: the Sky book shows them as "+2 in other skies".',
@@ -13126,6 +13161,7 @@ const settingsEl = document.getElementById('settings');
 let settingsOpen = false;
 function renderSettings() {
   if (ctlTab) { settingsEl.innerHTML = ctlScreenHtml(); return; }   // Controls (SPEC-144 part B)
+  if (envOpen) { settingsEl.innerHTML = envScreenHtml(); return; }   // Environment (SPEC-173)
   settingsEl.innerHTML =
     `<div style="display:flex;justify-content:space-between;align-items:center">` +
     `<b style="font-size:20px">${txtK('Settings')}</b><button id="settingsClose" style="cursor:pointer;min-height:48px;min-width:110px;padding:10px 18px;background:#3b6fd8;color:#fff;border:0;border-radius:12px;font-size:18px;font-weight:600">${txtK('Close &#10005;')}</button></div>` +
@@ -13183,6 +13219,9 @@ function renderSettings() {
     // Controls (0.6.300, SPEC-144 part B): every key, touch and controller button, opening on the device in use
     `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#127918; ${esc(CTL_TEXT.row)}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${esc(CTL_TEXT.rowLine)}</div></div>` +
     `<button id="settingsCtl" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">${esc(CTL_TEXT.open)}</button></div>` +
+    // Environment (SPEC-173): Fire and Fire burns everything, and later more nature switches
+    `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#127795; ${esc(FIRE_TEXT.row)}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${esc(FIRE_TEXT.rowLine)}</div></div>` +
+    `<button id="settingsEnv" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">${esc(FIRE_TEXT.open)}</button></div>` +
     // Get help (0.6.157, SPEC-081): for everyone, with no grown-up card
     `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txtK('<b>&#10067; Get help</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txtK('How to play, tell us about a problem, help for grown-ups.')}</div></div>` +
     `<button id="settingsHelp" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">${txtK('Open')}</button></div>` +
@@ -13221,6 +13260,9 @@ settingsEl.addEventListener('click', e => {
   else if (e.target.closest('#settingsWhatsNew')) wnOpenSite();   // SPEC-161 part G
   else if (e.target.closest('#settingsCtl')) { sfx('tap'); ctlScreen(ctlDefaultTab()); }   // SPEC-144
   else if (e.target.closest('#ctlBack')) { sfx('tap'); ctlScreen(null); }
+  else if (e.target.closest('#settingsEnv')) { sfx('tap'); envScreen(true); }   // SPEC-173
+  else if (e.target.closest('#envBack')) { sfx('tap'); envScreen(false); }
+  else if (e.target.closest('[data-envset]')) envToggle(e.target.closest('[data-envset]').dataset.envset);
   else if (e.target.closest('[data-ctltab]')) { sfx('tap'); ctlScreen(e.target.closest('[data-ctltab]').dataset.ctltab); }
   // Quit the game: Settings closes and the same question as Esc and Back is asked (0.6.60)
   else if (e.target.closest('#settingsQuit')) { toggleSettings(false); toggleQuit(true); }
@@ -13330,6 +13372,7 @@ function backAction() {
   else if (quitOpen) toggleQuit(false);
   else if (powersOpen) togglePowers(false);
   else if (settingsOpen && ctlTab) ctlScreen(null);   // Controls (SPEC-144): back to the Settings list
+  else if (settingsOpen && envOpen) envScreen(false);   // Environment (SPEC-173)
   else if (settingsOpen) toggleSettings(false);
   else if (bagOpen) toggleBag(false);
   else if (lockT) lockLetGo('esc');   // locked on (SPEC-168): Esc lets go
@@ -13932,9 +13975,9 @@ function addDecor(bins, d, x, y, z) {
   const idx = Math.floor(d.pick * list.length) % list.length;
   DECOR_PLACE.makeTranslation(x + 0.5, y, z + 0.5).multiply(DECOR_ROT.makeRotationY(d.rot));
   list[idx].forEach((part, p) => {
-    const key = d.kind + idx + ':' + p;
+    const key = d.kind + idx + ':' + p + (d.burnt ? ':burnt' : '');
     let b = bins.get(key);
-    if (!b) { b = { geo: part.geo, mat: part.mat, vals: [] }; bins.set(key, b); }
+    if (!b) { b = { geo: part.geo, mat: d.burnt ? fireDarkMat(part.mat) : part.mat, vals: [] }; bins.set(key, b); }   // a burnt stump is darker (SPEC-173)
     DECOR_OUT.multiplyMatrices(DECOR_PLACE, part.m);
     for (let e = 0; e < 16; e++) b.vals.push(DECOR_OUT.elements[e]);
   });
@@ -14087,12 +14130,13 @@ function realTreesMesh(list) {
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), sway = new Float32Array(n), root = new Float32Array(n * 2), c = new THREE.Color();
   let at = 0;
   list.forEach(([t, x, y, z], i) => {
-    const o = t.two ? 1 : 0.5, rot = hash3(t.x, 97, t.z, seed + 7113) * Math.PI * 2, bark = treeBarkHex(t);
+    const o = t.two ? 1 : 0.5, rot = hash3(t.x, 97, t.z, seed + 7113) * Math.PI * 2, bark = treeBarkHex(t), wet = fireDark.size && !t.bush && fireDarkNow(t.x, t.z) ? 0.62 : 1;   // SPEC-173: leaves of a tree saved from fire are darker until the next day
     for (const [shape, what, dx, dy, dz, sx, sy, sz, lean, sw, shade, turn = 0] of parts[i]) {
       const g = TREE_SHAPES[shape], P = g.attributes.position.array, N = g.attributes.normal.array, k = g.attributes.position.count;
       TREE_M.makeTranslation(x + o, y, z + o).multiply(TREE_R.makeRotationY(rot)).multiply(TREE_R.makeTranslation(dx, dy, dz)).multiply(TREE_R.makeRotationY(turn)).multiply(TREE_R.makeRotationZ(lean)).multiply(TREE_R.makeScale(sx, sy, sz));
       TREE_N.getNormalMatrix(TREE_M);
       c.setHex(what === 'bark' ? bark : what === 'dot' ? bushDotHex(t.kind) : treeLeafHex(t, shade));
+      if (wet < 1 && what === 'leaf') c.multiplyScalar(wet);
       for (let v = 0; v < k; v++) {
         TREE_P.set(P[3 * v], P[3 * v + 1], P[3 * v + 2]).applyMatrix4(TREE_M);
         pos[3 * at] = TREE_P.x; pos[3 * at + 1] = TREE_P.y; pos[3 * at + 2] = TREE_P.z;
@@ -15133,6 +15177,8 @@ function updateFireballs(dt) {
     // a tree stops it too (14 Dec 2026): trees are drawn scenery, not blocks, so the block check above never saw them
     const tree = f.t > 0.15 && here === T.AIR && !dunInside() && treeFireHit(f.x, f.y, f.z);
     let boom = f.t >= f.life || (f.t > 0.15 && here !== T.AIR) || tree;
+    if (tree) { try { fireLight(fireTreeHit(f.x, f.y, f.z), 'hero'); } catch (e) { logError(e, 'fire'); } }   // SPEC-173: the tree catches fire
+    else if (f.t > 0.15 && here === T.WOOD) { try { fireLightBlock(Math.floor(f.x), Math.floor(f.y), Math.floor(f.z), 'hero'); } catch (e) { logError(e, 'fire'); } }   // only with Fire burns everything
     if (!boom) boom = nearEnemy;
     if (!boom) continue;
     for (const en of [...enemies]) {
@@ -15623,7 +15669,7 @@ canvas.addEventListener('pointerup', e => {
   if (press && press.id === e.pointerId && !press.moved && pendingNc) ncOpen(pendingNc.kind);
   pendingNc = null;
   if (press && press.id === e.pointerId && !press.moved && pendingBird) openBirdCard(pendingBird.kind);
-  if (press && press.id === e.pointerId && !press.moved && pendingTree) openTreeCard(pendingTree);
+  if (press && press.id === e.pointerId && !press.moved && pendingTree && !fireStumpTap(pendingTree)) openTreeCard(pendingTree);   // a burnt stump has its own line (SPEC-173)
   pendingTree = null; chopping = null;
   if (press && press.id === e.pointerId && !press.moved && pendingSnow) openSnowCard(pendingSnow);
   pendingSnow = null;
@@ -15640,6 +15686,7 @@ canvas.addEventListener('pointerup', e => {
 // Keep digging progress in step with the held block; cancel if we walk away
 function updateDig(dt) {
   if (!digging) { crack.visible = false; return; }
+  if (!digging.fs) { digging.fs = 1; fireDigTap(digging.x, digging.y, digging.z); }   // burnt grass (SPEC-173)
   const { x, y, z } = digging;
   const dist = Math.hypot(x + 0.5 - px, y + 0.5 - (py + HH / 2), z + 0.5 - pz);
   if (!solid(get(x, y, z)) || dist > REACH + 1) { digging = null; crack.visible = false; return; }
@@ -21805,6 +21852,7 @@ function birdScare(g, t) {
   let from = ps.find(q => Math.hypot(q.x - home.hx, q.z - home.hz) < g.K.flee + (g.kind === 'owl' || g.kind === 'parrot' ? 1 : 3.5));
   const E = dragonEat;
   if (!from && E && dragonMode === 'on' && Math.hypot(E.lx - home.hx, E.lz - home.hz) < 15 && t - E.t0 > 4 && t - E.t0 < landTimes(E).end) from = { x: E.lx, z: E.lz };
+  if (!from && fireItems.length) from = fireScareFrom(home.hx, home.hz, g.K.flee);   // SPEC-173: birds fly calmly away from a burning tree
   if (!from) return;
   const a0 = Math.round(Math.atan2(home.hz - from.z, home.hx - from.x) / (Math.PI / 8));
   for (let k = 0; k < 16; k++) for (const dist of [30, 24, 38]) {
@@ -23802,6 +23850,7 @@ function frame(now) {
   updateCaveLight(dt);
   try { updateWeather(dt); } catch (e) { logError(e, 'weather'); }   // 0.6.252 (SPEC-096)
   try { mfFrame(dt); } catch (e) { logError(e, 'moon flowers'); }   // SPEC-151: moon flowers, moonmotes and the light engine
+  try { fireFrame(dt); } catch (e) { logError(e, 'fire'); }   // SPEC-173: fire in the world
   try { updateRafts(dt); } catch (e) { logError(e, 'rafts'); }   // 0.6.255 (SPEC-097)
   updateOutlines(dt);
   try { updateCastleLife(dt); updateMerchants(dt); updatePeople3(dt); } catch (e) { logError(e, 'castle life'); }
@@ -25273,11 +25322,10 @@ function catLand(L, f) {
   } else if (P.on === 'tree') {
     const t = P.tree;
     for (let i = 0; i < 6; i++) fxAdd({ kind: 'leaf', x: P.x + rnd(-0.6, 0.6), y: P.y, z: P.z + rnd(-0.6, 0.6), vx: rnd(-0.4, 0.4), vy: -1.2, vz: rnd(-0.4, 0.4), g: 0, life: 1.2, size: 0.14, col: t ? treeLeafHex(t) : 0x4caf50, spin: 3, flat: true, sway: Math.random() * 6 });
-    if (f.what === 2 && CAT.burn && t && !L.burns.some(b => b.tree === t)) {
-      L.burns.push({ tree: t, t: 0, who: f.who });
+    if (f.what === 2 && CAT.burn && t && (f.who === 'me' || f.who === 'res') && fireLight(treeSpot(t.x, t.z) || t, f.who === 'me' ? 'cat' : 'res')) {   // SPEC-173: the one fire
       if (near) sfx('fireball');
       if (f.who === 'me') { catMsg2 = CAT_TEXT.burn; catLog('tree_burnt'); }
-    } else if ((f.what === 1 || f.what === 3) && CAT.treeDown && t && f.who !== 'res' && !L.burns.some(b => b.tree === t)) catTreeDown(L, f, t, near);   // 0.6.222 (SPEC-111): a rock or cannonball knocks it down
+    } else if (f.what === 2 && t) { if (near) sfx('hit'); catTreeShake(t); } else if ((f.what === 1 || f.what === 3) && CAT.treeDown && t && f.who !== 'res' && !L.burns.some(b => b.tree === t)) catTreeDown(L, f, t, near);   // 0.6.222 (SPEC-111): a rock or cannonball knocks it down
     else { if (near) sfx('hit'); if (f.what === 0 && t) catTreeShake(t); }   // a pumpkin only shakes the leaves
   } else {
     if (near) sfx(f.what === 0 ? 'hit' : f.what === 3 ? 'defeat' : 'place');
@@ -25397,14 +25445,7 @@ function catBurnTick(L, dt) {
     const b = L.burns[j];
     b.t += dt;
     if (b.ring) { b.ring.scale.setScalar(1 + b.t * 3); b.ring.material.opacity = Math.max(0, 0.8 - b.t * 0.8); if (b.t > 1) { L.group.remove(b.ring); b.ring.geometry.dispose(); b.ring.material.dispose(); L.burns.splice(j, 1); } continue; }
-    const t = b.tree, o = t.two ? 1 : 0.5, top = t.gy + 1 + t.h;
-    if (Math.random() < 0.8) fxAdd({ kind: 'fire', x: t.x + o + rnd(-0.8, 0.8), y: t.gy + 1 + t.h * (0.4 + Math.random() * 0.5), z: t.z + o + rnd(-0.8, 0.8), vx: 0, vy: 1.4, vz: 0, g: 0, life: 0.6, size: 0.2, col: [0xff6a00, 0xff9a2a, 0xffd54a][Math.floor(Math.random() * 3)], spin: 5 });
-    if (Math.random() < 0.3) fxAdd({ kind: 'smoke', x: t.x + o, y: top, z: t.z + o, vx: rnd(-0.2, 0.2), vy: 1, vz: rnd(-0.2, 0.2), g: -0.3, life: 1.4, size: 0.35, col: 0x6b6b6b, spin: 1 });
-    if (b.t >= CAT.burnS) {
-      if (!eatenTrees.has(t.x + ',' + t.z)) eatTree(t.x, t.z);   // a stump that grows back like a chopped tree; no wood, not in the Ringbook
-      if (b.who === 'me') sendSync('chop', { x: t.x, z: t.z });
-      L.burns.splice(j, 1);
-    }
+    L.burns.splice(j, 1);   // SPEC-173: trees burn in the one fire (fireLight), never here
   }
 }
 // ---- The shared world ----
@@ -25984,6 +26025,556 @@ function catTreeDown(L, f, t, near) {
 function catTreeShake(t) { for (let i = 0; i < 6; i++) fxAdd({ kind: 'leaf', x: t.x + (t.two ? 1 : 0.5) + rnd(-1, 1), y: t.gy + 1 + t.h * 0.7, z: t.z + (t.two ? 1 : 0.5) + rnd(-1, 1), vx: rnd(-0.4, 0.4), vy: -1, vz: rnd(-0.4, 0.4), g: 0, life: 1.4, size: 0.14, col: treeLeafHex(t), spin: 3, flat: true, sway: Math.random() * 6 }); }
 // ---- end of holes and fallen trees ----
 // ---- end of catapult ranges in the world ----
+// ---- Fire in the world (SPEC-173) ----
+// A hero's fireball (and the catapult's) sets a wild tree on fire. The fire moves to trees whose crowns touch, scorches the
+// world-made grass round it, and leaves a dark stump that grows back the next day (the chopped and eaten tree list). Rain,
+// snow and water put it out with a sizzle. Nobody is ever hurt: fire touches trees (and, only with "Fire burns everything"
+// in the owner's own world, wooden blocks a player placed), never a hero, a creature or anything the world made.
+// One fire system: fireLight (light a thing), fireTick (burn, spread under the caps, put out), fireScorchAround (the
+// ground), fireQuench (the hook the water spell, SPEC-175, uses) and the shared message `fire`. The rules only read the
+// seed, the blocks, the shared clock's weather and the owner's numbers, so every device in a shared world that hears the
+// one message burns the same trees; only the owner's save keeps the stumps, scorch and burnt blocks (CF-010).
+// Who decides (part F): the owner's fire_on, then the world (Dreneric worlds: fire_dreneric; Open and Dreneric worlds never
+// burn blocks; in a shared world the owner's two switches, kept in the world's record), then this hero's own switches and
+// their grown-up's (a grown-up's Off wins everywhere). Records: `fire` (lit, spread N, out how, block N), each at most once
+// every 5 minutes. Every number is an owner setting (the Fire card, fire_* rows).
+const FIRE_SET = { on: 1, cool: 3, burnS: 6, spreadS: 2, gap: 1, chain: 12, scorchR: 3, scorchDays: 1, scorchMax: 4000, blockS: 4, burningMax: 6, lightsMax: 2, smokeMax: 40, dreneric: 0, calm: 0.6 };
+function setFireSettings(v) {
+  const n = (k, d, lo, hi) => Number.isFinite(v[k]) ? Math.max(lo, Math.min(hi, v[k])) : d;
+  Object.assign(FIRE_SET, { on: n('fire_on', 1, 0, 1), cool: n('fire_light_cool', 3, 0.5, 60), burnS: n('fire_burn_s', 6, 1, 60), spreadS: n('fire_spread_s', 2, 0.2, 30), gap: n('fire_spread_gap', 1, 0, 4),
+    chain: Math.round(n('fire_chain_max', 12, 1, 100)), scorchR: Math.round(n('fire_scorch_r', 3, 0, 8)), scorchDays: Math.round(n('fire_scorch_days', 1, 1, 14)), scorchMax: Math.round(n('fire_scorch_max', 4000, 0, FIRE_SCORCH_CAP)),
+    blockS: n('fire_block_s', 4, 1, 60), burningMax: Math.round(n('fire_burning_max', 6, 1, 12)), lightsMax: Math.round(n('fire_lights_max', 2, 0, 4)), smokeMax: Math.round(n('fire_smoke_max', 40, 0, 80)),
+    dreneric: n('fire_dreneric', 0, 0, 1), calm: n('fire_calm_scale', 0.6, 0.2, 1) });
+}
+const FIRE_TEXT = {
+  caught: 'The tree caught fire!', out: 'Hiss! The fire is out.', stump: 'A burnt stump. A young tree will grow here again.',
+  grass: 'Burnt grass. The green comes back in a day or two.', rests: 'Fire rests in this world.',
+  care: 'Fire is strong magic. The forest sings back, but slowly. Use it with care.',
+  row: 'Environment', rowLine: 'Fire, and later more nature switches', open: 'Open', back: 'Back',
+  fire: 'Fire', fireLine: 'Fireballs set wild trees and grass on fire',
+  all: 'Fire burns everything', allLine: 'Also burns wooden blocks, like walls and houses. Only in your own world, never in open or Dreneric worlds.',
+  locked: 'A grown-up turned this off.', on: 'On', off: 'Off', gWins: "A grown-up's Off wins everywhere this hero plays.",
+  gTitle: 'Environment', gKept: 'Kept in this saved game.',
+};
+// ---- Who decides (part F) ----
+const fireMineOn = () => !!(FIRE_SW.on && FIRE_SW.gOn);
+const fireMineAll = () => !!(fireMineOn() && FIRE_SW.all && FIRE_SW.gAll);
+const fireOwnWorld = () => !worldId || !!localWorld;
+const fireDreneric = () => !!(!fireOwnWorld() && WT.info && WT.info.dreneric);
+// The world's rule where the hero is now: { on, all } (before this hero's own grown-up)
+function fireRule() {
+  if (!FIRE_SET.on) return { on: 0, all: 0 };
+  if (fireOwnWorld()) return { on: fireMineOn() ? 1 : 0, all: fireMineAll() ? 1 : 0 };
+  if (fireDreneric()) return { on: FIRE_SET.dreneric ? 1 : 0, all: 0 };
+  const mine = worldSaveMine() !== false, o = mine ? [fireMineOn() ? 1 : 0, fireMineAll() ? 1 : 0] : (fireWorldOpt || [1, 0]);
+  return { on: o[0], all: wtPublic() ? 0 : o[1] };
+}
+// May this hero light a fire here and now? A grown-up's Off wins in every world.
+function fireCanLight() {
+  if (!FIRE_SW.gOn || dunInside() || (skyRide && skyRide.j !== undefined)) return false;
+  return !!fireRule().on;
+}
+const fireBlocksNow = () => { const r = fireRule(); return !!(r.on && r.all && FIRE_SW.gAll); };
+// The owner's two switches for the world's record (only the device that saves the world writes its own)
+function fireRecOpt() {
+  try { if (!fireOwnWorld() && worldSaveMine() === false) return fireWorldOpt; } catch (e) {}
+  return [fireMineOn() ? 1 : 0, fireMineAll() ? 1 : 0];
+}
+// ---- Where fire never starts or goes (part A) ----
+function fireNoStart(x, z) {
+  if (!inPlay(x, z) || castleCovers(x, z, 2)) return true;   // castle grounds and castle towns (with 2 blocks round them)
+  if (maker >= 3) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (roadAt(x + i, z + j) || tunnelAt(x + i, z + j) >= 0) return true;   // roads and bridges
+  for (const c of castlesIn(x - 16, z - 16, x + 16, z + 16)) { try { const w = waystoneOf(c); if (w && Math.hypot(w.x - x, w.z - z) <= 3) return true; } catch (e) {} }   // waystones
+  return false;
+}
+// The shower over (x, z) now: 'rain', 'snow' or null (Gentle weather, the shared clock)
+function fireShowerAt(x, z, y) {
+  if (y > WX_TOP) return null;
+  const W = wxAt(seed, (wxNowTest !== null ? wxNowTest : trustedNow()) / 1000, BIOMES[biomeIndexAt(Math.floor(x), Math.floor(z))].name);
+  return W.f > 0.05 ? W.kind : null;
+}
+// Is a water block touching the trunk of tree t?
+function fireWaterNear(t) {
+  const n = t.two ? 2 : 1;
+  for (let dx = -1; dx <= n; dx++) for (let dz = -1; dz <= n; dz++) for (let y = t.gy; y <= t.gy + 2; y++) if (get(t.x + dx, y, t.z + dz) === T.WATER) return true;
+  return false;
+}
+// ---- Trees as they stand now ----
+const fireKey = (x, z) => x + ',' + z;
+const fireCrown = t => Math.max(0.6, t.h * (TREE_FAMILIES[t.fam] || TREE_FAMILIES.round).crown);
+// The tree standing at its spot now, as drawn (a young tree once one grew back), or null (a stump, or its ground was dug)
+function fireTreeNow(rt) {
+  if (!rt) return null;
+  const look = eatenTrees.size ? treeLook(rt.x, rt.z) : 0;
+  if (look === 1) return null;
+  const g = get(rt.x, rt.gy, rt.z);
+  if (!(g === T.GRASS || g === T.SNOW || g === T.SAND) || get(rt.x, rt.gy + 1, rt.z) !== T.AIR) return null;
+  return look === 2 ? treeYoung(rt) : rt;
+}
+// The tree a fireball at (x, y, z) touches (its trunk or crown, any age): its spot, or null (the same shape as treeFireHit)
+function fireTreeHit(x, y, z) {
+  if (!treeTable) return null;
+  const fx = Math.floor(x), fz = Math.floor(z);
+  let best = null, bd = Infinity;
+  for (let ox = fx - 7; ox <= fx + 7; ox++) for (let oz = fz - 7; oz <= fz + 7; oz++) {
+    const rt = treeSpot(ox, oz);
+    if (!rt || y < rt.gy + 1 || y > rt.gy + 1 + rt.h) continue;
+    const t = fireTreeNow(rt);
+    if (!t || t.bush) continue;
+    const f = TREE_FAMILIES[t.fam] || TREE_FAMILIES.round, k = t.two ? 1 : 0.5, d = Math.hypot(x - t.x - k, z - t.z - k), g1 = t.gy + 1;
+    if (y > g1 + t.h) continue;
+    const hit = d <= Math.max(0.25, t.w / 2) || (d <= Math.max(0.6, t.h * f.crown * 0.85) && y >= g1 + t.h * f.low);
+    if (hit && d < bd) { best = rt; bd = d; }
+  }
+  return best;
+}
+// ---- What is burning ----
+// fireItems: { k: 'tree', key, rt, t (as drawn), f (its fire), age, spread, mesh, col0 } or { k: 'block', key, x, y, z, f, age, spread }
+// A fire (everything lit from one fireball): { id, n (trees and blocks caught), a (may burn blocks), mine (lit by this child) }
+const fireItems = [], fireWait = [], fireHide = new Set();
+let fireClock = 0, fireLitAt = -1e9, fireSeq = 0, fireRestSaid = false, fireCaughtSaid = -1e9, fireGrassSaid = -1e9, fireOutSaid = -1e9;
+const fireLogged = {};
+function fireRec(what) { const k = what.split(' ')[0], now = Date.now(); if (fireLogged[k] && now - fireLogged[k] < 300000) return; fireLogged[k] = now; logEvent('fire', what); }
+const fireBurningN = () => fireItems.length;
+const fireIsOn = key => fireItems.some(b => b.key === key) || fireWait.some(b => b.key === key);
+function fireRedraw(x, z) { const cx = Math.floor(x / CS), cz = Math.floor(z / CS); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) touched.set(ckey(cx + i, cz + j), { cx: cx + i, cz: cz + j }); }
+function fireKeep() {   // the world changed: the owner's device keeps it (CF-010), and a game of one's own saves
+  try { if (worldId && !localWorld && worldSaveMine() === true) worldDirty = true; } catch (e) {}
+  saveGame();
+}
+// Light a tree. how: 'hero' (this child's fireball), 'cat' (this child's catapult), 'res' (a resident's throw), 'msg' (another
+// device's message). Returns true when it caught.
+function fireLight(rt, how, all) {
+  if (!rt || !FIRE_SET.on) return false;
+  const t = fireTreeNow(rt);
+  if (!t || t.bush || fireIsOn(fireKey(rt.x, rt.z))) return false;
+  if (how === 'hero' || how === 'cat') {
+    if (!fireCanLight()) { if (!fireRestSaid && how === 'hero') { fireRestSaid = true; say(FIRE_TEXT.rests, 3500); } return false; }
+    if (fireClock - fireLitAt < FIRE_SET.cool) return false;   // one new tree every fire_light_cool seconds a hero
+  } else if (how === 'res' && !fireRule().on) return false;
+  if (fireNoStart(rt.x, rt.z) || fireShowerAt(rt.x, rt.z, rt.gy) || fireWaterNear(rt)) return false;
+  const mine = how === 'hero' || how === 'cat';
+  if (mine) {
+    fireLitAt = fireClock;
+    all = fireBlocksNow() ? 1 : 0;
+    sendSync('fire', { x: rt.x, z: rt.z, a: all });
+    if (fireClock - fireCaughtSaid > 60) { fireCaughtSaid = fireClock; say(FIRE_TEXT.caught, 2500); }
+    fireRec('lit');
+  }
+  fireCatch({ k: 'tree', key: fireKey(rt.x, rt.z), rt }, { id: ++fireSeq, n: 1, a: all ? 1 : 0, mine, trees: 1 });
+  return true;
+}
+// Light a wooden block a player placed (only with Fire burns everything)
+function fireLightBlock(x, y, z, how) {
+  if (how === 'hero' && (!fireCanLight() || !fireBlocksNow() || fireClock - fireLitAt < FIRE_SET.cool)) return false;
+  if (!fireWoodOk(x, y, z) || fireIsOn(x + ',' + y + ',' + z)) return false;
+  if (how === 'hero') { fireLitAt = fireClock; sendSync('fire', { b: [x, y, z], a: 1 }); fireRec('lit'); }
+  fireCatch({ k: 'block', key: x + ',' + y + ',' + z, x, y, z }, { id: ++fireSeq, n: 1, a: 1, mine: how === 'hero', trees: 0 });
+  return true;
+}
+// A wooden block fire may burn: T.WOOD that the land-maker did not put there (castles, bridges and towers use T.WOOD too),
+// outside the places fire never goes. Chests, storage and moon jars are not wood blocks, so they never burn.
+function fireWoodOk(x, y, z) {
+  if (get(x, y, z) !== T.WOOD || catSeedBlock(x, y, z) === T.WOOD) return false;
+  return !fireNoStart(x, z);
+}
+function fireCatch(it, f) {
+  it.f = f; it.age = 0; it.spread = false;
+  if (fireItems.length >= FIRE_SET.burningMax) { fireWait.push(it); return; }   // more wait their turn
+  fireBegin(it);
+}
+function fireBegin(it) {
+  fireItems.push(it);
+  if (it.k === 'tree') {
+    it.t = fireTreeNow(it.rt) || it.rt;
+    fireHide.add(it.key); fireRedraw(it.rt.x, it.rt.z);
+    fireTreeMesh(it);
+    fireScorchAround(it.t);
+  }
+}
+// ---- Burning, spreading, putting out (parts B, C, E, G) ----
+function fireTick(dt) {
+  fireClock += dt;
+  for (let i = fireItems.length - 1; i >= 0; i--) {
+    const it = fireItems[i];
+    it.age += dt;
+    if ((it.chk = (it.chk || 0) - dt) <= 0) {   // twice a second: rain, snow or water put it out
+      it.chk = 0.5;
+      const how = fireOutWhy(it);
+      if (how) { fireOut(it, how); continue; }
+    }
+    if (!it.spread && it.age >= FIRE_SET.spreadS) { it.spread = true; fireSpread(it); }
+    const life = it.k === 'tree' ? FIRE_SET.burnS : FIRE_SET.blockS;
+    if (it.k === 'tree') fireTreeLook(it, Math.min(1, it.age / life));
+    if (it.age >= life) fireDone(it);
+  }
+  while (fireWait.length && fireItems.length < FIRE_SET.burningMax) { const it = fireWait.shift(); if (it.k === 'tree' ? fireTreeNow(it.rt) : get(it.x, it.y, it.z) === T.WOOD) fireBegin(it); }
+}
+function fireOutWhy(it) {
+  const x = it.k === 'tree' ? it.rt.x : it.x, z = it.k === 'tree' ? it.rt.z : it.z, y = it.k === 'tree' ? it.rt.gy : it.y;
+  const sh = fireShowerAt(x, z, y);
+  if (sh) return sh;
+  if (it.k === 'tree' ? fireWaterNear(it.rt) : [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(([a, b, c]) => get(x + a, y + b, z + c) === T.WATER)) return 'water';
+  return null;
+}
+// A fire goes out: a sizzle, a puff of steam and the line; a tree saved in time stays standing, its leaves a little darker
+function fireOut(it, how, quiet) {
+  fireEnd(it);
+  const x = it.k === 'tree' ? it.rt.x + (it.rt.two ? 1 : 0.5) : it.x + 0.5, z = it.k === 'tree' ? it.rt.z + (it.rt.two ? 1 : 0.5) : it.z + 0.5, y = it.k === 'tree' ? it.rt.gy + 1 + it.t.h * 0.6 : it.y + 0.5;
+  if (it.k === 'tree') { fireDark.set(it.key, dayNum() + 1); fireRedraw(it.rt.x, it.rt.z); fireKeep(); }
+  fireSmokeAdd(x, y, z, true); fireSmokeAdd(x + 0.3, y + 0.4, z - 0.2, true);
+  if (Math.hypot(x - px, z - pz) < 40) { sfx('fire_sizzle'); if (fireClock - fireOutSaid > 4) { fireOutSaid = fireClock; say(FIRE_TEXT.out, 2500); } }
+  if (it.f.mine && !quiet) fireRec('out ' + how);
+}
+// The water spell's hook (SPEC-175): puts out every fire within r of (x, y, z). Returns how many went out.
+function fireQuench(x, y, z, r = 2, how = 'spell') {
+  let n = 0;
+  for (const it of [...fireItems]) {
+    const cx = it.k === 'tree' ? it.rt.x + (it.rt.two ? 1 : 0.5) : it.x + 0.5, cz = it.k === 'tree' ? it.rt.z + (it.rt.two ? 1 : 0.5) : it.z + 0.5, rr = it.k === 'tree' ? r + fireCrown(it.t) : r;
+    if (Math.hypot(cx - x, cz - z) <= rr) { fireOut(it, how); n++; }
+  }
+  for (let i = fireWait.length - 1; i >= 0; i--) { const it = fireWait[i]; const cx = it.k === 'tree' ? it.rt.x : it.x, cz = it.k === 'tree' ? it.rt.z : it.z; if (Math.hypot(cx - x, cz - z) <= r + 4) { fireWait.splice(i, 1); n++; } }
+  return n;
+}
+function fireEnd(it) {
+  const i = fireItems.indexOf(it); if (i >= 0) fireItems.splice(i, 1);
+  if (it.k === 'tree') { fireHide.delete(it.key); fireRedraw(it.rt.x, it.rt.z); if (it.mesh) { scene.remove(it.mesh); it.mesh.geometry.dispose(); it.mesh = null; } }
+}
+// Burnt: a tree becomes a dark stump that grows back the next day (no drop); a block is removed (no drop)
+function fireDone(it) {
+  fireEnd(it);
+  if (it.k === 'tree') {
+    const { x, z } = it.rt;
+    if (!eatenTrees.has(fireKey(x, z))) eatTree(x, z);
+    fireBurnt.set(fireKey(x, z), dayNum()); fireDark.delete(fireKey(x, z));
+    fireRedraw(x, z);
+    if (it.f.mine && !FIRE_SW.said) { FIRE_SW.said = 1; const line = 'Mirelo: ' + FIRE_TEXT.care; say(line, 6000); addNote(line); }   // once, the first time a child's fire burns a tree
+  } else {
+    if (get(it.x, it.y, it.z) === T.WOOD) setBlock(it.x, it.y, it.z, T.AIR);
+    if (it.f.mine && it.f.blocks) fireRec('block ' + it.f.blocks);
+  }
+  fireKeep();
+  if (it.f.mine && it.f.n > 1 && !fireItems.some(b => b.f === it.f) && !fireWait.some(b => b.f === it.f)) fireRec('spread ' + (it.f.n - 1));
+}
+// Part C: every wild tree whose crown touches this one's (or is within fire_spread_gap of it) catches; never across water, a
+// road or a bridge, never into a shower or a place fire cannot start, and one fire catches at most fire_chain_max things.
+// Part G: with Fire burns everything (this fire's `a`), touching wooden blocks a player placed catch too.
+function fireSpread(it) {
+  const f = it.f;
+  if (it.k === 'tree') {
+    const t = it.t, o = t.two ? 1 : 0.5, cx = t.x + o, cz = t.z + o, r1 = fireCrown(t), reach = Math.ceil(r1 + FIRE_SET.gap + 8);
+    const near = [];
+    for (let x = t.x - reach; x <= t.x + reach; x++) for (let z = t.z - reach; z <= t.z + reach; z++) {
+      if (x === t.x && z === t.z) continue;
+      const rt = treeSpot(x, z); if (!rt || rt.x !== x || rt.z !== z) continue;
+      const u = fireTreeNow(rt); if (!u || u.bush) continue;
+      const uo = u.two ? 1 : 0.5, d = Math.hypot(u.x + uo - cx, u.z + uo - cz), gap = d - r1 - fireCrown(u);
+      if (gap <= FIRE_SET.gap) near.push({ rt, d });
+    }
+    near.sort((a, b) => a.d - b.d);
+    for (const { rt } of near) {
+      if (f.n >= FIRE_SET.chain) break;
+      const key = fireKey(rt.x, rt.z);
+      if (fireIsOn(key) || fireNoStart(rt.x, rt.z) || fireShowerAt(rt.x, rt.z, rt.gy) || fireWaterNear(rt) || fireCrossBlocked(cx, cz, rt.x + (rt.two ? 1 : 0.5), rt.z + (rt.two ? 1 : 0.5))) continue;
+      f.n++; f.trees++;
+      fireCatch({ k: 'tree', key, rt }, f);
+    }
+    if (f.a) fireSpreadBlocks(f, fireTreeCells(t));
+  } else if (f.a) {
+    const cells = [];
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) if (a || b || c) cells.push([it.x + a, it.y + b, it.z + c]);
+    fireSpreadBlocks(f, cells);
+  }
+}
+function fireSpreadBlocks(f, cells) {
+  for (const [x, y, z] of cells) {
+    if (f.n >= FIRE_SET.chain) return;
+    const key = x + ',' + y + ',' + z;
+    if (fireIsOn(key) || !fireWoodOk(x, y, z) || fireShowerAt(x, z, y)) continue;
+    f.n++; f.blocks = (f.blocks || 0) + 1;
+    fireCatch({ k: 'block', key, x, y, z }, f);
+  }
+}
+// The cells round a tree's trunk and inside its crown (with a block's reach), for wooden blocks that touch it
+function fireTreeCells(t) {
+  const out = [], o = t.two ? 1 : 0.5, cx = t.x + o, cz = t.z + o, r = fireCrown(t), f = TREE_FAMILIES[t.fam] || TREE_FAMILIES.round, g1 = t.gy + 1, low = g1 + t.h * f.low, mid = (low + g1 + t.h) / 2;
+  const R = Math.ceil(r + 1);
+  for (let x = Math.floor(cx - R); x <= Math.floor(cx + R); x++) for (let z = Math.floor(cz - R); z <= Math.floor(cz + R); z++) for (let y = g1; y <= Math.ceil(g1 + t.h + 1); y++) {
+    const dx = x + 0.5 - cx, dz = z + 0.5 - cz, side = Math.hypot(dx, dz);
+    const trunk = side <= Math.max(0.5, t.w / 2) + 1.1 && y < low + 1;
+    const crown = y >= low - 1 && Math.hypot(side, (y + 0.5 - mid) * (r * 2 / Math.max(1, g1 + t.h - low))) <= r + 1;
+    if (trunk || crown) out.push([x, y, z]);
+  }
+  return out;
+}
+// Water or a road between two trunks stops the fire jumping
+function fireCrossBlocked(ax, az, bx, bz) {
+  const d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(d * 2));
+  for (let i = 0; i <= n; i++) {
+    const x = Math.floor(ax + (bx - ax) * i / n), z = Math.floor(az + (bz - az) * i / n);
+    if (isWaterAt(x, z) || (maker >= 3 && (roadAt(x, z) || tunnelAt(x, z) >= 0))) return true;
+  }
+  return false;
+}
+// ---- Scorched grass (part D) ----
+// Grass the land-maker made, within fire_scorch_r of a burning trunk, turns brown with grey ash (a look only: still grass) and
+// greens again after fire_scorch_days. At most fire_scorch_max are kept; the oldest greens first.
+function fireScorchAround(t) {
+  const R = FIRE_SET.scorchR; if (!R || !FIRE_SET.scorchMax) return;
+  const o = t.two ? 1 : 0.5, cx = t.x + o, cz = t.z + o, until = dayNum() + FIRE_SET.scorchDays;
+  let n = 0;
+  for (let x = Math.floor(cx - R); x <= Math.floor(cx + R); x++) for (let z = Math.floor(cz - R); z <= Math.floor(cz + R); z++) {
+    if (Math.hypot(x + 0.5 - cx, z + 0.5 - cz) > R + 0.5 || fireNoStart(x, z)) continue;
+    for (let y = t.gy + 2; y >= t.gy - 3; y--) {
+      const b = get(x, y, z);
+      if (b === T.AIR) continue;
+      if (b === T.GRASS && get(x, y + 1, z) === T.AIR && catSeedBlock(x, y, z) === T.GRASS) { const k = x + ',' + y + ',' + z; fireScorch.delete(k); fireScorch.set(k, until); n++; }
+      break;
+    }
+  }
+  while (fireScorch.size > FIRE_SET.scorchMax) fireScorch.delete(fireScorch.keys().next().value);
+  if (n) { fireRedraw(t.x, t.z); fireAshSig = ''; }
+}
+// Is the grass block at (x, y, z) scorched now?
+function fireScorchedAt(x, y, z) {
+  if (!fireScorch.size) return false;
+  const k = x + ',' + y + ',' + z, u = fireScorch.get(k);
+  if (u === undefined) return false;
+  if (dayNum() >= u) { fireScorch.delete(k); return false; }
+  return true;
+}
+// A tree saved in time: 'wet' (darker leaves) until the next day
+function fireDarkNow(x, z) { const u = fireDark.get(fireKey(x, z)); if (u === undefined) return null; if (dayNum() >= u) { fireDark.delete(fireKey(x, z)); return null; } return 'wet'; }
+// A burnt stump (drawn darker, its own tap line) while the tree list still has the stump
+function fireBurntAt(x, z) {
+  const k = fireKey(x, z);
+  if (!fireBurnt.has(k)) return false;
+  if (!eatenTrees.has(k)) { fireBurnt.delete(k); return false; }
+  return true;
+}
+// Taps: a burnt stump and burnt grass have their own lines (the tap still digs as before)
+function fireStumpTap(t) { if (!t || !t.stump || !fireBurntAt(t.x, t.z)) return false; say(FIRE_TEXT.stump, 3500); return true; }
+function fireDigTap(x, y, z) { if (get(x, y, z) === T.GRASS && fireScorchedAt(x, y, z) && fireClock - fireGrassSaid > 60) { fireGrassSaid = fireClock; say(FIRE_TEXT.grass, 3500); } }
+// ---- The world's record and the shared message (part J) ----
+function onFireMsg(p) {
+  if (!p || !FIRE_SET.on) return;
+  const a = p.a === 1 ? 1 : 0;
+  if (Array.isArray(p.b) && p.b.length === 3 && p.b.every(Number.isInteger)) { if (fireBlocksNowWorld()) fireLightBlock(p.b[0], p.b[1], p.b[2], 'msg'); return; }
+  if (!Number.isInteger(p.x) || !Number.isInteger(p.z) || !fireRuleWorld()) return;
+  const rt = treeSpot(p.x, p.z);
+  if (rt && rt.x === p.x && rt.z === p.z) fireLight(rt, 'msg', a && fireBlocksNowWorld() ? 1 : 0);
+}
+// The world's own rule (another device lit it: this hero's own switches do not stop what the world does)
+function fireRuleWorld() {
+  if (!FIRE_SET.on) return false;
+  if (fireOwnWorld()) return true;
+  if (fireDreneric()) return !!FIRE_SET.dreneric;
+  return worldSaveMine() !== false ? fireMineOn() : !!(fireWorldOpt || [1, 0])[0];
+}
+const fireBlocksNowWorld = () => !!(FIRE_SET.on && !wtPublic() && !fireDreneric() && (worldSaveMine() !== false ? fireMineAll() : (fireWorldOpt || [1, 0])[1]));
+// ---- How fire looks (parts B and I) ----
+// The burning tree is drawn on its own (the chunk leaves it out) so its crown can shrink and darken; flames, smoke and steam
+// are two instanced meshes made at start (no new way of drawing during play); the glow takes places in the world's one pool
+// of lights (mfFrame); the ash on scorched grass is one instanced mesh of flat tiles near the hero.
+function fireTreeMesh(it) {
+  const t = it.t, o = t.two ? 1 : 0.5;
+  try {
+    const m = realTreesMesh([[t, -o, 0, -o]]);
+    if (!m) return;
+    m.position.set(t.x + o, t.gy + 1, t.z + o); m.userData.fire = true;
+    it.col0 = m.geometry.attributes.color.array.slice();
+    scene.add(m); it.mesh = m;
+  } catch (e) { logError(e, 'fire tree'); }
+}
+function fireTreeLook(it, k) {
+  const m = it.mesh; if (!m) return;
+  const c = m.geometry.attributes.color, a = c.array, d = 1 - 0.75 * k;
+  for (let i = 0; i < a.length; i++) a[i] = it.col0[i] * d;
+  c.needsUpdate = true;
+  const s = 1 - 0.55 * k * k;   // the crown shrinks and darkens; calm motion is the same steady shrink
+  m.scale.set(s, 1 - 0.6 * k * k, s);
+}
+const FIRE_FLAMES = 8, fireFlameMax = 12 * FIRE_FLAMES;
+const fireFlameGeo = new THREE.SphereGeometry(0.5, 8, 6).scale(1, 1.6, 1).translate(0, 0.35, 0);
+const fireFlames = new THREE.InstancedMesh(fireFlameGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }), fireFlameMax);
+const fireSmoke = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 7, 5), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }), 80);
+const fireM4 = new THREE.Matrix4(), fireQ = new THREE.Quaternion(), fireV = new THREE.Vector3(), fireS = new THREE.Vector3(), fireC = new THREE.Color();
+for (const m of [fireFlames, fireSmoke]) { m.frustumCulled = false; m.count = 1; fireM4.makeTranslation(0, -60, 0); m.setMatrixAt(0, fireM4); m.setColorAt(0, fireC.set(0xffffff)); scene.add(m); }   // drawn once at start, below the world, so nothing new is learnt in play
+const fireSmokes = [];   // { x, y, z, age, life, steam }
+function fireSmokeAdd(x, y, z, steam) {
+  if (fireSmokes.length >= Math.min(80, FIRE_SET.smokeMax)) return false;
+  fireSmokes.push({ x, y, z, age: 0, life: steam ? 1.2 : 2.2, steam: !!steam, dx: calmMotion ? 0 : rnd(-0.25, 0.25), dz: calmMotion ? 0 : rnd(-0.25, 0.25) });
+  return true;
+}
+// Where the flames of a burning thing are: fixed spots in the crown and up the trunk (from its place, not chance)
+function fireFlameSpots(it) {
+  if (it.spots) return it.spots;
+  const out = [];
+  if (it.k === 'tree') {
+    const t = it.t, o = t.two ? 1 : 0.5, f = TREE_FAMILIES[t.fam] || TREE_FAMILIES.round, r = fireCrown(t), g1 = t.gy + 1;
+    for (let i = 0; i < FIRE_FLAMES; i++) {
+      const up = i < 2, a = hash3(t.x, i, t.z, 7301) * Math.PI * 2, rr = up ? 0.3 : r * (0.4 + 0.5 * hash3(t.x, i, t.z, 7302));
+      const y = up ? g1 + t.h * (0.12 + 0.22 * i) : g1 + t.h * (f.low + (1 - f.low) * (0.25 + 0.6 * hash3(t.z, i, t.x, 7303)));
+      out.push({ x: t.x + o + Math.cos(a) * rr, y, z: t.z + o + Math.sin(a) * rr, s: (up ? 0.45 : 0.6 + 0.5 * hash3(i, t.x, t.z, 7304)) * Math.min(1.6, 0.6 + t.h / 10), ph: i * 1.7, col: i % 3 === 0 ? 0xffd54a : i % 3 === 1 ? 0xff9a2a : 0xff7a1a });
+    }
+  } else for (let i = 0; i < 3; i++) out.push({ x: it.x + 0.3 + 0.2 * i, y: it.y + 0.6, z: it.z + 0.5 + (i - 1) * 0.2, s: 0.45, ph: i * 2.1, col: i === 1 ? 0xffd54a : 0xff9a2a });
+  return (it.spots = out);
+}
+let fireSmokeT = 0;
+function fireDraw(dt) {
+  let n = 0;
+  const calm = calmMotion, sc = calm ? FIRE_SET.calm : 1;
+  for (const it of fireItems) {
+    const life = it.k === 'tree' ? FIRE_SET.burnS : FIRE_SET.blockS, k = Math.min(1, it.age / life), grow = Math.min(1, it.age / 0.6) * (1 - 0.5 * k * k);
+    for (const s of fireFlameSpots(it)) {
+      if (n >= fireFlameMax) break;
+      const fl = calm ? 1 : 1 + 0.22 * Math.sin(fireClock * 9 + s.ph) + 0.1 * Math.sin(fireClock * 23 + s.ph * 2), w = s.s * sc * grow;
+      const sy = it.k === 'tree' ? it.t.gy + 1 + (s.y - it.t.gy - 1) * (it.mesh ? it.mesh.scale.y : 1) : s.y;
+      fireS.set(w, w * fl, w); fireV.set(s.x, sy, s.z);
+      fireM4.compose(fireV, fireQ, fireS); fireFlames.setMatrixAt(n, fireM4); fireFlames.setColorAt(n, fireC.setHex(s.col)); n++;
+    }
+  }
+  fireFlames.count = Math.max(1, n);
+  if (!n) { fireM4.makeTranslation(0, -60, 0); fireFlames.setMatrixAt(0, fireM4); }
+  fireFlames.instanceMatrix.needsUpdate = true; if (fireFlames.instanceColor) fireFlames.instanceColor.needsUpdate = true;
+  // smoke: small light-grey puffs from the crowns (never black columns); steam is white
+  if ((fireSmokeT -= dt) <= 0) {
+    fireSmokeT = 0.35;
+    for (const it of fireItems) if (it.k === 'tree' && Math.hypot(it.rt.x - px, it.rt.z - pz) < 60) { const t = it.t, o = t.two ? 1 : 0.5; fireSmokeAdd(t.x + o + rnd(-0.5, 0.5), t.gy + 1 + t.h * (it.mesh ? it.mesh.scale.y : 1) + 0.3, t.z + o + rnd(-0.5, 0.5), false); }
+  }
+  let m = 0;
+  for (let i = fireSmokes.length - 1; i >= 0; i--) {
+    const p = fireSmokes[i];
+    p.age += dt;
+    if (p.age >= p.life) { fireSmokes.splice(i, 1); continue; }
+    if (!calm) { p.y += dt * (p.steam ? 1.2 : 0.9); p.x += p.dx * dt; p.z += p.dz * dt; } else p.y += dt * 0.4;   // calm: smoke rises gently, no drifting
+    const q = p.age / p.life, w = (p.steam ? 0.5 : 0.45) * (0.5 + q) * (q > 0.7 ? (1 - q) / 0.3 : 1) * sc;
+    fireS.set(w, w, w); fireV.set(p.x, p.y, p.z); fireM4.compose(fireV, fireQ, fireS);
+    fireSmoke.setMatrixAt(m, fireM4); fireSmoke.setColorAt(m, fireC.setHex(p.steam ? 0xffffff : 0xd4d4d4)); m++;
+  }
+  fireSmoke.count = Math.max(1, m);
+  if (!m) { fireM4.makeTranslation(0, -60, 0); fireSmoke.setMatrixAt(0, fireM4); }
+  fireSmoke.instanceMatrix.needsUpdate = true; if (fireSmoke.instanceColor) fireSmoke.instanceColor.needsUpdate = true;
+}
+// The glow: the nearest burning trees take places in the world's pool of lights (called by mfFrame), fire_lights_max at most
+function fireShine(shine) {
+  const near = fireItems.map(it => { const x = it.k === 'tree' ? it.rt.x + (it.rt.two ? 1 : 0.5) : it.x + 0.5, z = it.k === 'tree' ? it.rt.z + (it.rt.two ? 1 : 0.5) : it.z + 0.5, y = it.k === 'tree' ? it.t.gy + 1 + it.t.h * 0.5 : it.y + 0.5; return { x, y, z, d: (x - px) ** 2 + (y - py) ** 2 + (z - pz) ** 2 }; }).sort((a, b) => a.d - b.d).slice(0, FIRE_SET.lightsMax);
+  near.forEach((p, j) => shine.push({ d: p.d * 0.5, L: { x: p.x, y: p.y, z: p.z, col: 0xff9a3a, s: calmMotion ? 1 : 0.85 + 0.15 * Math.sin(fireClock * 8 + j * 2.3), torch: true } }));
+}
+// Birds near a burning tree fly calmly away, like from a hero (birdScare): the place to fly from, or null
+function fireScareFrom(x, z, r) {
+  for (const it of fireItems) if (it.k === 'tree' && Math.hypot(it.rt.x - x, it.rt.z - z) < r + 4) return { x: it.rt.x, z: it.rt.z };
+  return null;
+}
+// Ash on scorched grass: brown tiles with grey flecks laid on the top of each scorched block near the hero
+const FIRE_ASH_N = 1500;
+const fireAshTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+  g.fillStyle = '#7a5a34'; g.fillRect(0, 0, 32, 32);
+  for (let i = 0; i < 70; i++) { const h = hash3(i, 3, 7, 7311); g.fillStyle = h < 0.5 ? '#6a4a2a' : '#8a6a42'; g.fillRect(Math.floor(hash3(i, 1, 7, 7312) * 32), Math.floor(hash3(i, 2, 7, 7313) * 32), 2, 2); }
+  for (let i = 0; i < 26; i++) { g.fillStyle = hash3(i, 4, 7, 7314) < 0.5 ? '#b8b4ae' : '#8e8a86'; g.fillRect(Math.floor(hash3(i, 5, 7, 7315) * 31), Math.floor(hash3(i, 6, 7, 7316) * 31), 2, 1); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; return t;
+})();
+const fireAsh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: fireAshTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), FIRE_ASH_N);
+fireAsh.frustumCulled = false; fireAsh.count = 1; fireM4.makeTranslation(0, -60, 0); fireAsh.setMatrixAt(0, fireM4); scene.add(fireAsh);
+let fireAshSig = '', fireAshT = 0;
+function fireAshDraw(dt) {
+  if ((fireAshT -= dt) > 0) return;
+  fireAshT = 1;
+  const sig = Math.floor(px / 8) + ':' + Math.floor(pz / 8) + ':' + fireScorch.size + ':' + dayNum() + ':' + worldN;
+  if (sig === fireAshSig) return;
+  fireAshSig = sig;
+  let n = 0;
+  for (const k of [...fireScorch.keys()]) {
+    const [x, y, z] = k.split(',').map(Number);
+    if (Math.abs(x - px) > 56 || Math.abs(z - pz) > 56 || !fireScorchedAt(x, y, z) || get(x, y, z) !== T.GRASS || get(x, y + 1, z) !== T.AIR) continue;
+    if (n >= FIRE_ASH_N) break;
+    fireM4.makeTranslation(x + 0.5, y + 1.004, z + 0.5); fireAsh.setMatrixAt(n++, fireM4);
+  }
+  if (!n) { fireM4.makeTranslation(0, -60, 0); fireAsh.setMatrixAt(0, fireM4); }
+  fireAsh.count = Math.max(1, n); fireAsh.instanceMatrix.needsUpdate = true;
+}
+// The burnt stump's darker look: a copy of each stump material, darker (the same way of drawing, so nothing new to learn)
+const fireDarkMats = new Map();
+function fireDarkMat(mat) {
+  let m = fireDarkMats.get(mat);
+  if (!m) { m = mat.clone(); if (m.color) m.color.multiplyScalar(0.32); fireDarkMats.set(mat, m); }
+  return m;
+}
+// The crackle: one soft loop (Web Audio, so the file loops with no gap), louder the nearer the nearest fire; quiet with Sounds off
+let fireAudio = null;
+function fireSound() {
+  let d = Infinity;
+  for (const it of fireItems) { const x = it.k === 'tree' ? it.rt.x : it.x, z = it.k === 'tree' ? it.rt.z : it.z; d = Math.min(d, Math.hypot(x - px, z - pz)); }
+  const level = !audioStarted || audioQuit || !vol.sfx || document.hidden || !Number.isFinite(d) ? 0 : Math.max(0, 1 - d / 30);
+  if (!fireAudio && level <= 0) return;
+  try {
+    if (!fireAudio) {
+      const file = audioList && audioList.sounds.fire_crackle;
+      if (!file) return;
+      const C = new (window.AudioContext || window.webkitAudioContext)(), g = C.createGain(); g.gain.value = 0; g.connect(C.destination);
+      fireAudio = { C, g, src: null };
+      fetch(AUDIO_BASE + file).then(r => r.arrayBuffer()).then(b => C.decodeAudioData(b)).then(buf => {
+        const src = C.createBufferSource(); src.buffer = buf; src.loop = true; src.loopStart = 0.03; src.loopEnd = Math.max(0.1, buf.duration - 0.03); src.connect(g); src.start(); fireAudio.src = src;
+      }).catch(() => {});
+    }
+    fireAudio.g.gain.setTargetAtTime(level * 0.8 * VOL[vol.sfx], fireAudio.C.currentTime, 0.3);
+  } catch (e) { fireAudio = { C: { currentTime: 0 }, g: { gain: { setTargetAtTime() {} } } }; sfx('fire_crackle'); }   // no Web Audio here: the crackle once, as a plain effect
+}
+let fireWorldN = -1;
+function fireFrame(dt) {
+  if (fireWorldN !== worldN) { fireWorldN = worldN; fireWorldSwitch(); }
+  if (fireItems.length || fireWait.length) fireTick(dt);
+  else fireClock += dt;
+  fireDraw(dt);
+  fireAshDraw(dt);
+  fireSound();
+}
+// A new world: nothing burns any more (the world's record brings its stumps and scorch)
+function fireWorldSwitch() {
+  for (const it of [...fireItems]) fireEnd(it);
+  fireItems.length = 0; fireWait.length = 0; fireHide.clear(); fireSmokes.length = 0; fireAshSig = ''; fireRestSaid = false;
+}
+// ---- The saved game: this hero's switches and their grown-up's ----
+function fireLoad(a) {
+  const b = v => v ? 1 : 0;
+  FIRE_SW.on = a && a.on === 0 ? 0 : 1; FIRE_SW.all = b(a && a.all); FIRE_SW.gOn = a && a.gOn === 0 ? 0 : 1; FIRE_SW.gAll = b(a && a.gAll); FIRE_SW.said = b(a && a.said);
+}
+const fireSave = () => ({ on: FIRE_SW.on, all: FIRE_SW.all, gOn: FIRE_SW.gOn, gAll: FIRE_SW.gAll, said: FIRE_SW.said });
+// ---- Settings, Environment (part F): a screen like Controls ----
+var envOpen = false;
+function fireSwitchHtml(id, title, line, on, locked) {
+  return `<div class="envRow" style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(154,106,60,.12)">` +
+    `<div><b>${esc(title)}</b><div style="font-size:13px;opacity:.85;margin-top:2px">${esc(line)}</div>${locked ? `<div class="envLocked" style="font-size:13px;margin-top:4px;color:#8a4b00;font-weight:600">&#128274; ${esc(FIRE_TEXT.locked)}</div>` : ''}</div>` +
+    `<button data-envset="${id}" aria-pressed="${!!on}"${locked ? ' disabled' : ''} style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:999px;font-size:17px;font-weight:700;cursor:${locked ? 'default' : 'pointer'};color:#fff;background:${on ? '#3aa83a' : '#7a7a7a'};opacity:${locked ? 0.6 : 1}">${esc(on ? FIRE_TEXT.on : FIRE_TEXT.off)}</button></div>`;
+}
+function envScreenHtml() {
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:20px">&#127795; ${esc(FIRE_TEXT.row)}</b>` +
+    `<button id="envBack" style="cursor:pointer;min-height:48px;min-width:110px;padding:10px 18px;background:#3b6fd8;color:#fff;border:0;border-radius:12px;font-size:18px;font-weight:600">${esc(FIRE_TEXT.back)}</button></div>` +
+    fireSwitchHtml('on', FIRE_TEXT.fire, FIRE_TEXT.fireLine, FIRE_SW.on && FIRE_SW.gOn, !FIRE_SW.gOn) +
+    fireSwitchHtml('all', FIRE_TEXT.all, FIRE_TEXT.allLine, FIRE_SW.all && FIRE_SW.gAll, !FIRE_SW.gAll);
+}
+function envScreen(open) { envOpen = !!open; renderSettings(); settingsEl.scrollTop = 0; }
+function envToggle(which) {
+  if (which === 'on' && FIRE_SW.gOn) FIRE_SW.on = FIRE_SW.on ? 0 : 1;
+  else if (which === 'all' && FIRE_SW.gAll) FIRE_SW.all = FIRE_SW.all ? 0 : 1;
+  else return;
+  sfx('tap'); saveGame(); if (worldSaveMine() !== false) worldDirty = !!worldId; envScreen(true);
+}
+// For grown-ups, Limits and safety: the same two rows; a grown-up's Off locks the child's row and wins in every world
+function fireGrownHtml(learnBtn) {
+  const row = (k, title, line, on) => `<div style="font-size:15px;font-weight:700;margin:8px 0 4px">${esc(title)}</div><div style="font-size:12px;opacity:.75;margin-bottom:6px">${esc(line)}</div>` +
+    `<div style="display:flex;gap:6px">${[[1, FIRE_TEXT.on], [0, FIRE_TEXT.off]].map(([v, l]) => { const c = (on ? 1 : 0) === v; return `<button data-firegrown="${k}:${v}" aria-pressed="${c}" style="${learnBtn}flex:1;padding:10px;background:${c ? '#3b6fd8' : 'transparent'};color:${c ? '#fff' : 'inherit'};font-weight:${c ? 700 : 400}">${c ? '&#10003; ' : ''}${esc(l)}</button>`; }).join('')}</div>`;
+  return `<div style="font-size:17px;font-weight:800;margin-bottom:4px">${esc(FIRE_TEXT.gTitle)}</div>` + row('gOn', FIRE_TEXT.fire, FIRE_TEXT.fireLine, FIRE_SW.gOn) + row('gAll', FIRE_TEXT.all, FIRE_TEXT.allLine, FIRE_SW.gAll) +
+    `<div style="font-size:12px;opacity:.75;margin-top:6px">${esc(FIRE_TEXT.gWins)} ${esc(FIRE_TEXT.gKept)}</div>`;
+}
+function fireGrownSet(k, v) {
+  if (k !== 'gOn' && k !== 'gAll') return;
+  FIRE_SW[k] = v ? 1 : 0;
+  if (k === 'gOn' && !v) for (const it of [...fireItems]) if (it.f.mine) fireOut(it, 'grownup', true);
+  saveGame(); if (worldId && !localWorld && worldSaveMine() !== false) worldDirty = true;
+}
+// ---- end of fire in the world ----
 // ---- Castle staff in the world (0.6.253, SPEC-106) ----
 // The castle folk are drawn with the courtyard life (makeLife): made when the castle comes near and dropped when it is far,
 // never blocks, never solid, nothing sent between devices (where they are comes from the shared clock and the seed, and
@@ -27968,6 +28559,7 @@ if (saved) {
   bnLoad(saved.bn);   // Bead Night (SPEC-157)
   petWalkLoad(saved.pwk); raftLoad(saved.rft);   // Pet walks (0.6.243, SPEC-095)
   catLoad(saved.cat);   // Catapult ranges (0.6.195, SPEC-103)
+  fireLoad(saved.fire);   // SPEC-173: this hero's and their grown-up's fire switches
   wanLoad(saved.wn);   // SPEC-140: the first meeting (once per hero)
   mfLoad(saved.mf);   // SPEC-151: the first planting, the 2 jars, today's picks and castle jars taken
   staffLoad(saved.cs);   // Castle staff: chores and what they remember (0.6.253, SPEC-106)
@@ -28067,7 +28659,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.359';
+const VERSION = '0.6.360';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28583,9 +29175,13 @@ const MARKET_SETTINGS = [
   // 0.6.195 (SPEC-103): the Catapult range card (owner only). Not economy numbers: no marker on the economy chart
   ['world_msgs_sec', 'worlds', 90, 10, 2500], ['world_move_ms', 'worlds', 500, 250, 5000], ['world_ws_ms', 'worlds', 330, 200, 3000], ['world_slow_ms', 'worlds', 60000, 1000, 120000], ['world_list_secs', 'worlds', 30, 30, 300], ['world_prompt_min', 'worlds', 15, 1, 240], ['world_msgs_month_k', 'worlds', 1900, 100, 1000000], ['world_lim_free', 'worlds', 4, 2, 32], ['world_lim_guardian', 'worlds', 8, 2, 32], ['world_lim_family', 'worlds', 10, 2, 32], ['world_lim_dreneric', 'worlds', 32, 2, 64], ['world_all_max', 'worlds', 0, 0, 10000], ['world_home_short', 'worlds', 5, 1, 120], ['world_home_long', 'worlds', 1440, 60, 10080], ['world_list_max', 'worlds', 20, 1, 100], ['world_pause', 'worlds', 0, 0, 1],   // SPEC-113 (EPIC-12): shared worlds
   ['friend_max', 'worlds', 50, 5, 200], ['friend_expire_days', 'worlds', 7, 1, 30], ['friend_asks_day', 'worlds', 20, 1, 100], ['friend_poll_secs', 'worlds', 60, 30, 600],   // SPEC-116 (EPIC-12): friends
-  ['cat_on', 'catapult', 1, 0, 1], ['cat_gravity', 'catapult', 9.8, 3, 20, true], ['cat_vmax', 'catapult', 26, 10, 40, true], ['cat_speed_pumpkin', 'catapult', 1.1, 0.5, 1.5, true], ['cat_speed_rock', 'catapult', 1, 0.5, 1.5, true], ['cat_speed_fireball', 'catapult', 1, 0.5, 1.5, true], ['cat_speed_cannonball', 'catapult', 0.85, 0.5, 1.5, true], ['cat_stage_2', 'catapult', 10, 1, 500], ['cat_stage_3', 'catapult', 25, 2, 1000], ['cat_dist_1_lo', 'catapult', 12, 3, 100], ['cat_dist_1_hi', 'catapult', 25, 4, 100], ['cat_dist_2_lo', 'catapult', 20, 3, 100], ['cat_dist_2_hi', 'catapult', 40, 4, 100], ['cat_dist_3_lo', 'catapult', 30, 3, 100], ['cat_dist_3_hi', 'catapult', 60, 4, 100], ['cat_hit_r', 'catapult', 2.5, 1, 6, true], ['cat_hut_pumpkin', 'catapult', 3, 1, 10], ['cat_hut_rock', 'catapult', 2, 1, 10], ['cat_hut_fireball', 'catapult', 1, 1, 10], ['cat_hut_cannonball', 'catapult', 1, 1, 10], ['cat_hut_move_1', 'catapult', 30, 5, 60], ['cat_hut_move_2', 'catapult', 38, 5, 60], ['cat_hut_move_3', 'catapult', 45, 5, 60], ['cat_hut_rebuild', 'catapult', 30, 5, 300], ['cat_tree_burn', 'catapult', 1, 0, 1], ['cat_burn_s', 'catapult', 4, 1, 20, true], ['cat_tip_after', 'catapult', 2, 1, 10], ['cat_res_every', 'catapult', 12, 3, 120], ['cat_quest_lo', 'catapult', 3, 1, 20], ['cat_quest_hi', 'catapult', 6, 1, 20], ['cat_badge_1', 'catapult', 10, 1, 1000], ['cat_badge_2', 'catapult', 25, 1, 1000], ['cat_badge_3', 'catapult', 50, 1, 5000], ['cat_badge_4', 'catapult', 100, 1, 10000], ['cat_per_castle', 'catapult', 1, 1, 2], ['cat_per_great', 'catapult', 2, 1, 3], ['cat_boots_on', 'catapult', 1, 0, 1], ['cat_boots_fade', 'catapult', 1, 0.3, 3, true],
+  ['cat_on', 'catapult', 1, 0, 1], ['cat_gravity', 'catapult', 9.8, 3, 20, true], ['cat_vmax', 'catapult', 26, 10, 40, true], ['cat_speed_pumpkin', 'catapult', 1.1, 0.5, 1.5, true], ['cat_speed_rock', 'catapult', 1, 0.5, 1.5, true], ['cat_speed_fireball', 'catapult', 1, 0.5, 1.5, true], ['cat_speed_cannonball', 'catapult', 0.85, 0.5, 1.5, true], ['cat_stage_2', 'catapult', 10, 1, 500], ['cat_stage_3', 'catapult', 25, 2, 1000], ['cat_dist_1_lo', 'catapult', 12, 3, 100], ['cat_dist_1_hi', 'catapult', 25, 4, 100], ['cat_dist_2_lo', 'catapult', 20, 3, 100], ['cat_dist_2_hi', 'catapult', 40, 4, 100], ['cat_dist_3_lo', 'catapult', 30, 3, 100], ['cat_dist_3_hi', 'catapult', 60, 4, 100], ['cat_hit_r', 'catapult', 2.5, 1, 6, true], ['cat_hut_pumpkin', 'catapult', 3, 1, 10], ['cat_hut_rock', 'catapult', 2, 1, 10], ['cat_hut_fireball', 'catapult', 1, 1, 10], ['cat_hut_cannonball', 'catapult', 1, 1, 10], ['cat_hut_move_1', 'catapult', 30, 5, 60], ['cat_hut_move_2', 'catapult', 38, 5, 60], ['cat_hut_move_3', 'catapult', 45, 5, 60], ['cat_hut_rebuild', 'catapult', 30, 5, 300], ['cat_tree_burn', 'catapult', 1, 0, 1], ['cat_tip_after', 'catapult', 2, 1, 10], ['cat_res_every', 'catapult', 12, 3, 120], ['cat_quest_lo', 'catapult', 3, 1, 20], ['cat_quest_hi', 'catapult', 6, 1, 20], ['cat_badge_1', 'catapult', 10, 1, 1000], ['cat_badge_2', 'catapult', 25, 1, 1000], ['cat_badge_3', 'catapult', 50, 1, 5000], ['cat_badge_4', 'catapult', 100, 1, 10000], ['cat_per_castle', 'catapult', 1, 1, 2], ['cat_per_great', 'catapult', 2, 1, 3], ['cat_boots_on', 'catapult', 1, 0, 1], ['cat_boots_fade', 'catapult', 1, 0.3, 3, true],
   // 0.6.222 (SPEC-111): holes, trees and finer aiming
   ['cat_dig_on', 'catapult', 1, 0, 1], ['cat_dig_rock', 'catapult', 1, 0, 4], ['cat_dig_big', 'catapult', 3, 0, 3], ['cat_deeper_on', 'catapult', 1, 0, 1], ['cat_deeper_r', 'catapult', 1, 0.2, 5, true], ['cat_deeper_s', 'catapult', 30, 1, 600], ['cat_dig_max', 'catapult', 4, 1, 8], ['cat_tree_down', 'catapult', 1, 0, 1], ['cat_angle_step', 'catapult', 1, 1, 10], ['cat_pull_step', 'catapult', 0.1, 0.1, 1, true], ['cat_drag_gain', 'catapult', 0.5, 0.1, 1, true], ['cat_shift_steps', 'catapult', 5, 1, 20],
+  // SPEC-173: the Fire card
+  ['fire_on', 'fire', 1, 0, 1], ['fire_light_cool', 'fire', 3, 0.5, 60, true], ['fire_burn_s', 'fire', 6, 1, 60, true], ['fire_spread_s', 'fire', 2, 0.2, 30, true], ['fire_spread_gap', 'fire', 1, 0, 4, true],
+  ['fire_chain_max', 'fire', 12, 1, 100], ['fire_scorch_r', 'fire', 3, 0, 8], ['fire_scorch_days', 'fire', 1, 1, 14], ['fire_scorch_max', 'fire', 4000, 0, 10000], ['fire_block_s', 'fire', 4, 1, 60, true],
+  ['fire_burning_max', 'fire', 6, 1, 12], ['fire_lights_max', 'fire', 2, 0, 4], ['fire_smoke_max', 'fire', 40, 0, 80], ['fire_dreneric', 'fire', 0, 0, 1], ['fire_calm_scale', 'fire', 0.6, 0.2, 1, true],
   // 0.6.243 (SPEC-106): the Castle staff card. Staff on, people per department (castle, great castle), the castle day and its six
   // parts, full 3D bodies (how near, how many), alarm and chase distances, chores a day and their gems, stepping aside, needs
   ['town_on', 'towns', 1, 0, 1], ['town_great', 'towns', 50, 0, 100], ['town_castle_w', 'towns', 60, 40, 64], ['town_castle_d', 'towns', 40, 30, 60], ['town_great_w', 'towns', 120, 80, 160], ['town_great_d', 'towns', 60, 40, 80], ['town_castle_houses', 'towns', 6, 0, 12], ['town_great_houses', 'towns', 14, 0, 24], ['town_castle_shops', 'towns', 3, 0, 5], ['town_great_shops', 'towns', 5, 0, 5], ['town_castle_folk', 'towns', 8, 0, 12], ['town_great_folk', 'towns', 16, 0, 24],
@@ -28876,6 +29472,7 @@ function applyMarket(v) {
   setCatSettings(v);     // 0.6.195 (SPEC-103): the Catapult range card
   setWanSettings(v);   // SPEC-140 (EPIC-19): the Wanderers card
   setGlowSettings(v);   // SPEC-151: the Glow lights card and the moon flower prices
+  setFireSettings(v);   // SPEC-173: the Fire card
   setAirSettings({ crewMin: v.air_crew_min, crewMax: v.air_crew_max, watchMin: v.air_crew_watch_min, watchMax: v.air_crew_watch_max, avg: v.air_pass_avg, passMin: v.air_pass_min,
     passMax: v.air_pass_max, rush: v.air_pass_rush, mast: v.air_pass_mast, isle: v.air_pass_isle, fest: v.air_pass_festival, tripMin: v.air_pass_trip_min, tripMax: v.air_pass_trip_max,
     rigMax: v.air_rig_max, near: v.air_people_near, lives: v.air_lives_on, variants: v.air_variants });   // SPEC-146: the Sky crew card
@@ -29688,6 +30285,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     `<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">${txtG('What the game shows')}</div>` +
     '<div id="dragonCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="calmCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="fireCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="musicCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="pShows" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     `<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">${txtG('Tutoring with Mirelo (AI)')}</div>` +   // SPEC-137 and SPEC-138 (EPIC-18)
@@ -29851,7 +30449,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   const P_RENDER = {
     home: () => renderPHome(),
     activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); renderPPurchases(); },
-    limits: () => { renderPlayCtl(); renderPSet('pDay', ['daytime_only']); togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show', 'share_spots']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderMusicCtl(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap', 'wanderers', 'companions']); renderTutorCtl(); renderDunCtl(); },
+    limits: () => { renderPlayCtl(); renderPSet('pDay', ['daytime_only']); togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show', 'share_spots']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderFireCtl(); renderMusicCtl(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap', 'wanderers', 'companions']); renderTutorCtl(); renderDunCtl(); },
     learning: () => { renderSubj(''); subjSync(true); renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
     membership: () => { renderMember(''); renderSupport(''); },   // SPEC-127
     account: () => { renderMemberLink(); renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
@@ -30495,6 +31093,13 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
       `<div style="font-size:12px;opacity:.75;margin-top:6px">${txtG('Kept in this saved game.')}</div>`;
   }
   renderDragons();
+  // Environment (SPEC-173): Fire and Fire burns everything; a grown-up's Off locks the child's row and wins in every world
+  function renderFireCtl() { const el = document.getElementById('fireCtl'); if (el) el.innerHTML = fireGrownHtml(learnBtn); }
+  renderFireCtl();
+  document.getElementById('fireCtl').addEventListener('click', e => {
+    const b = e.target.closest('[data-firegrown]'); if (!b) return;
+    const [k, v] = b.dataset.firegrown.split(':'); fireGrownSet(k, v === '1'); sfx('tap'); renderFireCtl();
+  });
   // Dungeons (0.6.163, SPEC-090): how intense dungeons can be (the child picks at or below it) and the Dungeons switch.
   // Kept in the grown-up's parent_settings when signed in (dungeon_max, dungeons_on; migration 0045), else on this device.
   function renderDunCtl() {
@@ -33256,6 +33861,7 @@ function mfFrame(dt) {
   const shine = near.map(({ s, d }) => ({ d, L: { x: s.x, y: s.y + 0.6, z: s.z, kind: s.kind, jar: s.type === 'jar' || s.type === 'castle', s: mfStrength(s, nowMs) } }));
   ctSrc.forEach((t, j) => shine.push({ d: (t.x - px) ** 2 + (t.y - py) ** 2 + (t.z - pz) ** 2, L: { x: t.x - t.dx * 0.25, y: t.y + 0.35, z: t.z - t.dz * 0.25, col: CT_COL, s: calmMotion ? 1 : 0.9 + 0.1 * Math.sin(mfClock * 7 + j * 1.7), torch: true } }));
   tlSrc.forEach(t => shine.push({ d: (t.x - px) ** 2 + (t.y - py) ** 2 + (t.z - pz) ** 2, L: { x: t.x, y: t.y - 0.3, z: t.z, kind: 'gold', jar: true, s: 1 } }));
+  fireShine(shine);   // SPEC-173: the nearest fires glow (fire_lights_max at most)
   shine.sort((a, b) => a.d - b.d);
   for (const { L } of shine) { if (lights.length >= GLOW.realMax) break; lights.push(L); }
   mfLights.forEach((l, i) => {
@@ -39915,7 +40521,7 @@ function connectWorld() {
   ch.on('presence', { event: 'sync' }, onPresence);
   // 0.6.81 (SPEC-024): the state of game things, from the leading device and to it (never text or anything about a child)
   const on = (ev, fn) => ch.on('broadcast', { event: ev }, ({ payload }) => { try { if (payload && typeof payload.from === 'string' && !verOff.has(payload.from)) { heard.set(payload.from, Date.now()); fn(payload, payload.from); } } catch (e) { logError(e, 'shared world'); } });
-  on('ws', onWorldState); on('hit', onHit); on('defeat', onDefeat); on('drop', onDrop); on('pick', onPick); on('chop', onChop); on('taken', onTaken); on('cat', onCatThrow); on('cath', onCatHut);
+  on('ws', onWorldState); on('hit', onHit); on('defeat', onDefeat); on('drop', onDrop); on('pick', onPick); on('chop', onChop); on('taken', onTaken); on('cat', onCatThrow); on('cath', onCatHut); on('fire', onFireMsg);   // fire: SPEC-173
   on('pos', onPos); on('drops', onDropsList); on('snapreq', onSnapReq); on('snap', onSnap); on('eat', onEat); on('give', onGive);
   // 0.6.91 (SPEC-038): from the owner's admin page. Neither is trusted by itself: the game asks the server first.
   on('mpstop', p => { if (p.code === pid) checkMpStop(); });
@@ -43176,11 +43782,22 @@ window.gameTest = {
       for (let dx = -40; dx <= 40; dx++) for (let dz = -40; dz <= 40; dz++) { const t = treeAtCell(Math.floor(px) + dx, Math.floor(pz) + dz); if (t && (!best || Math.hypot(dx, dz) < best.d)) best = { t, d: Math.hypot(dx, dz) }; }
       if (!best) return null; const t = best.t, y = t.gy + 1 + t.h * 0.6, mesh = catAmmoMesh(what); L.group.add(mesh);
       const f = { L, i: 0, what, who, yaw: L.R.yaw, mesh, ring: null, landed: false, after: 0, P: { x: t.x + 0.5, y, z: t.z + 0.5, on: 'tree', tree: t, pts: [[t.x, y, t.z]], t: 1, peak: 0 } }; L.flights.push(f); catLand(L, f);
-      return { x: t.x, z: t.z, live: treeLive(t), eaten: eatenTrees.has(t.x + ',' + t.z), burning: L.burns.some(b => b.tree === t), wood: Object.keys(inv).filter(k => isWood(k) && inv[k] > 0).length }; },
+      return { x: t.x, z: t.z, live: treeLive(t), eaten: eatenTrees.has(t.x + ',' + t.z), burning: fireIsOn(t.x + ',' + t.z), wood: Object.keys(inv).filter(k => isWood(k) && inv[k] > 0).length }; },
     holes: () => JSON.parse(JSON.stringify(catHoles)), clearHoles: () => { catHoles.length = 0; }, bag: id => inv[id] || 0, room: () => invCap() - invTotal(),
     mine: () => [...drops.values()].filter(d => d.mine).map(d => ({ x: d.x, y: d.y, z: d.z, id: d.id, pop: !!d.pop })),
     block: (x, y, z) => get(x, y, z), put: (x, y, z, t) => { setBlock(x, y, z, t); }, seedBlock: (x, y, z) => catSeedBlock(x, y, z), guard: (x, z) => catDigGuard(x, z), myRing: () => { const M = [...catNear.values()][0]; if (!M) return null; catMyRing(); const r = catRingWorld(M); return { x: r.x, y: r.y, z: r.z }; }, why: (x, z) => ({ castle: castleCovers(x, z, 2), road: roadAt(x, z), hum: [...humObjs.values()].length, post: [...postObjs.values()].map(o => Math.round(Math.hypot(o.x - x, o.z - z))), sky: skyHarbourClear(x, z), all: catDigGuard(x, z) }),
     colTop: (x, z) => { let y = H - 1; while (y > 0 && !solid(get(x, y, z))) y--; return y; }, castle: () => { const L = [...catNear.values()][0]; return L ? castleMid(L.R.c) : null; },
+  },
+  fire: {   // SPEC-173
+    light: (x, z, how = 'hero') => fireLight(treeSpot(x, z), how), lightBlock: (x, y, z) => fireLightBlock(x, y, z, 'hero'), hitAt: (x, y, z) => { const t = fireTreeHit(x, y, z); return t && [t.x, t.z]; },
+    tick: (dt = 0.1, n = 1) => { for (let i = 0; i < n; i++) fireFrame(dt); }, cool: () => { fireLitAt = -1e9; },
+    state: () => ({ burning: fireItems.map(it => it.key), waiting: fireWait.map(it => it.key), flames: fireFlames.count, smoke: fireSmokes.length, lights: Math.min(FIRE_SET.lightsMax, fireItems.length), n: fireItems.map(it => it.f.n),
+      burnt: [...fireBurnt.keys()], scorch: [...fireScorch.keys()], dark: [...fireDark.keys()], sw: { ...FIRE_SW }, rule: fireRule(), can: fireCanLight(), blocks: fireBlocksNow(), opt: fireWorldOpt, ash: fireAsh.count }),
+    trees: (x, z, r = 20) => { const out = []; for (let i = x - r; i <= x + r; i++) for (let j = z - r; j <= z + r; j++) { const rt = treeSpot(i, j); if (rt && rt.x === i && rt.z === j && fireTreeNow(rt) && !rt.bush) out.push({ x: i, z: j, gy: rt.gy, h: rt.h, crown: fireCrown(rt), two: !!rt.two }); } return out; },
+    noStart: (x, z) => fireNoStart(x, z), shower: (x, z, y) => fireShowerAt(x, z, y), quench: (x, y, z, r, how) => fireQuench(x, y, z, r, how), set: v => setFireSettings({ ...marketValues([]), ...v }),
+    sw: v => { Object.assign(FIRE_SW, v); }, grown: (k, v) => fireGrownSet(k, v), env: () => { envScreen(true); return settingsEl.innerHTML; }, toggle: k => envToggle(k), msg: p => onFireMsg(p), worldOpt: o => { fireWorldOpt = o; },
+    rec: () => fireWorldRec(), read: f => fireWorldRead(f), scorched: (x, y, z) => fireScorchedAt(x, y, z), wood: (x, y, z) => fireWoodOk(x, y, z), cells: (x, z) => { const rt = treeSpot(x, z); return rt ? fireTreeCells(fireTreeNow(rt) || rt) : []; },
+    place: (x, z) => ({ road: maker >= 3 ? roadAt(x, z) : 0, castle: castleCovers(x, z, 0) }), events: () => evSeen.filter(e => /^fire /.test(e)), sounds: () => sfxLog.filter(k => /^fire_/.test(k)), flameSize: () => { const m = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); fireFlames.getMatrixAt(0, m); m.decompose(v, q, sc); return [sc.x, sc.y]; }, burntAt: (x, z) => fireBurntAt(x, z), stumpTap: (x, z) => fireStumpTap({ stump: true, x, z }), digTap: (x, y, z) => { fireGrassSaid = -1e9; fireDigTap(x, y, z); }, clear: () => fireWorldSwitch(), settings: () => ({ ...FIRE_SET }),
   },
   weather: { at: ms => { wxNowTest = ms; wxShowerSeen = wxBowSeen = null; }, now: () => ({ ...wxState }), rule: (sd, sec, land) => wxAt(sd, sec, land), shower: (sd, n, slot) => wxShower(sd, n, slot), tick: dt => updateWeather(dt || 1 / 30),
     drops: () => wxGroup.visible ? (wxRain.visible ? wxRainGeo.drawRange.count / 2 : wxSnowGeo.drawRange.count) : 0, kind: () => wxGroup.visible ? (wxRain.visible ? 'rain' : 'snow') : null, bow: () => wxBow.visible, ev: () => evSeen.filter(e => /^(weather_|mirelo_weather)/.test(e)),
@@ -43361,6 +43978,7 @@ langTable('book', BOOK_TEXT);
 langTable('bushCard', BUSH_CARD_TEXT);
 langTable('buy', BUY_TEXT);
 langTable('cat', CAT_TEXT);
+langTable('fire', FIRE_TEXT);   // SPEC-173
 langTable('cloud', CLOUD_WORDS);
 langTable('dmdError', DMD_ERRORS);
 langTable('enemy', ENEMY_KINDS, ['name']);
