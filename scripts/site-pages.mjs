@@ -212,7 +212,7 @@ export function helpPages(H, guide) {
   // Home: three cards, Popular, Search help
   const cards = '<div class="cards help-cards">' + H.sections.map(s => `<a class="card" href="${s.path}"><b>${esc(s.name)}</b><div class="muted">${esc(s.line)}</div></a>`).join('') + '</div>';
   const first = shown.slice(0, 5).map(a => `<li><a href="${a.path}">${esc(a.title)}</a></li>`).join('');
-  pages['www/help/index.html'] = helpShell('Help', 'Help for Adventurers of Drenerics: how to play, the parent portal, the grown-up PIN, purchases, your data, and how to reach us.',
+  pages['www/help/index.html'] = helpShell('Help', 'Help for Adventurers of Drenerics: how to play, the parent portal, a one-on-one tutor for kids, the grown-up PIN, purchases, your data and how to reach us.',
     `  <h1>Help</h1>\n  ${cards}\n  <h2>Popular</h2>\n  <ol id="popular">${first}</ol>\n` +
     `  <h2>Search help</h2>\n  <form id="helpSearch" role="search" onsubmit="return false"><label for="helpQ">Search help</label> <input id="helpQ" type="search" autocomplete="off" style="font-size:16px;min-height:44px;max-width:360px;width:100%"></form>\n  <div id="helpFound" role="status"></div>`,
     `<script>

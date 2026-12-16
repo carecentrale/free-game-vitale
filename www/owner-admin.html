@@ -393,6 +393,8 @@
   <div class="row hide" id="insightsBar" style="margin-bottom:14px"><button id="openInsights">Insights</button><span class="muted">Charts of everything the game records, and of errors by game version.</span></div>
   <div class="card hide" id="insightsCard">
     <div class="row" style="justify-content:space-between;margin-bottom:8px"><b>Insights</b><button class="secondary" id="closeInsights">Close</button></div>
+    <div class="row instabs" id="insTabs" role="tablist" style="margin-bottom:10px"><button class="pill on" data-instab="records" role="tab">Records</button><button class="pill" data-instab="errors" role="tab">Errors</button><button class="pill" data-instab="metrics" role="tab">Owner metrics</button></div>
+    <div id="insTabRecords">
     <div class="row" style="margin-bottom:10px">
       <label class="muted">Period <select id="insDays"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></label>
       <label class="muted">Game version <select id="insVersion"><option value="">All versions</option></select></label>
@@ -405,8 +407,23 @@
     <div id="insFunnel"></div>
     <h3 style="margin:14px 0 6px">Activity</h3>
     <div id="insActivity"></div>
-    <h3 style="margin:18px 0 6px">Errors</h3>
+    </div>
+    <div id="insTabErrors" class="hide">
+    <h3 style="margin:4px 0 6px">Errors</h3>
+    <div class="muted" style="margin-bottom:6px">The period and game version are chosen in Records.</div>
     <div id="insErrors"></div>
+    </div>
+    <!-- SPEC-149 part C: Owner metrics (mockup 1). Numbers saved each night by the server function owner-metrics (migration 0083). -->
+    <div id="insTabMetrics" class="hide">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <span class="row" id="omRange" role="group" aria-label="Period"><button class="pill" data-omdays="7">7 days</button><button class="pill on" data-omdays="30">30 days</button><button class="pill" data-omdays="90">90</button><button class="pill" data-omdays="365">365</button><button class="pill" data-omdays="custom">Custom</button></span>
+        <span class="row hide" id="omCustom"><input type="date" id="omFrom" aria-label="From"> <input type="date" id="omTo" aria-label="To"> <button class="secondary" id="omApply">Show</button></span>
+      </div>
+      <div id="omKeys" class="omkeys"></div>
+      <div id="omBlocks" class="omblocks"></div>
+      <div class="row muted" style="margin-top:8px;justify-content:space-between"><span>Every number is a daily total; nothing about any player is shown. Collected each night by our server; Google's numbers arrive 2 to 7 days late.</span>
+        <span class="row"><span id="omMsg"></span><button class="secondary" id="omCollect">Collect now</button></span></div>
+    </div>
   </div>
   <div class="card" id="visitsCard">
     <b>Visits (last 14 days)</b>

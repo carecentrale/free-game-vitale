@@ -289,10 +289,11 @@ function insSvg(labels, series, opts = {}) {
   const every = Math.max(1, Math.ceil(n / (opts.mini ? 2 : 8)));
   labels.forEach((d, i) => { if (i % every === 0 || i === n - 1 && n > 1 && (n - 1) % every > every / 2) h += `<text x="${L + bw * (i + 0.5)}" y="${H - B + 13}" text-anchor="middle" style="fill:var(--muted);font-size:${fs}px">${esc(String(d).slice(5))}</text>`; });
   if (opts.line) {
-    for (const s of series) h += `<polyline fill="none" style="stroke:${s.color || 'var(--accent)'};stroke-width:2" points="${s.values.map((v, i) => (L + bw * (i + 0.5)).toFixed(1) + ',' + y(v || 0).toFixed(1)).join(' ')}"/>` + s.values.map((v, i) => `<circle cx="${(L + bw * (i + 0.5)).toFixed(1)}" cy="${y(v || 0).toFixed(1)}" r="2.5" style="fill:${s.color || 'var(--accent)'}"><title>${esc(labels[i])}: ${v || 0}${opts.unit || ''}${series.length > 1 ? ' ' + esc(s.name) : ''}</title></circle>`).join('');
+    for (const s of series) h += `<polyline fill="none" style="stroke:${s.color || 'var(--accent)'};stroke-width:2" points="${s.values.map((v, i) => v === null ? '' : (L + bw * (i + 0.5)).toFixed(1) + ',' + y(v || 0).toFixed(1)).filter(Boolean).join(' ')}"/>` + s.values.map((v, i) => v === null ? '' : `<circle cx="${(L + bw * (i + 0.5)).toFixed(1)}" cy="${y(v || 0).toFixed(1)}" r="2.5" style="fill:${s.color || 'var(--accent)'}"><title>${esc(labels[i])}: ${v || 0}${opts.unit || ''}${series.length > 1 ? ' ' + esc(s.name) : ''}</title></circle>`).join('');
   } else {
     labels.forEach((d, i) => { let acc = 0; for (const s of series) { const v = s.values[i] || 0; if (!v) continue; h += `<rect x="${(L + bw * i + bw * 0.12).toFixed(1)}" y="${y(acc + v).toFixed(1)}" width="${(bw * 0.76).toFixed(1)}" height="${(y(acc) - y(acc + v)).toFixed(1)}" rx="1.5" style="fill:${s.color || 'var(--accent)'}"><title>${esc(d)}: ${v}${series.length > 1 ? ' ' + esc(s.name) : ''}</title></rect>`; acc += v; } });
   }
+  for (const m of opts.marks || []) if (m.i >= 0 && m.i < n) { const mx = (L + bw * (m.i + 0.5)).toFixed(1); h += `<line x1="${mx}" x2="${mx}" y1="${T}" y2="${H - B}" style="stroke:#b8862b" stroke-dasharray="4 3"/><text x="${(+mx + 3).toFixed(1)}" y="${T + 10}" style="fill:#8a6414;font-size:${fs}px">${esc(m.label)}</text>`; }   // SPEC-149: owner setting changes
   if (!opts.mini) h += `<text x="${L + (W - L - R) / 2}" y="${H - 4}" text-anchor="middle" style="fill:var(--muted);font-size:11px">${esc(opts.xTitle || 'Day')}</text><text transform="translate(11 ${T + (H - T - B) / 2}) rotate(-90)" text-anchor="middle" style="fill:var(--muted);font-size:11px">${esc(opts.yTitle || 'Count')}</text>`;
   return h + '</svg>';
 }
@@ -2997,6 +2998,149 @@ async function loadMarketPrices() {
   $('marketChart').innerHTML = days.length ? snapChart(days, (log.data || []).filter(r => CHART_MARK_KEYS.has(r.key) || !CHART_NO_MARK.has((MARKET.find(x => x[0] === r.key) || [])[1])).map(r => r.changed_at.slice(0, 10)).concat(CHART_EVENTS)) : '<span class="muted">No daily snapshots yet: the first one is made after midnight (Toronto time).</span>';
 }
 // Days that changed the numbers without a price change. 12 Dec 2026 (migration 0078): old repeated heroes were unlinked from grown-ups, so game and player counts drop that day
+// ---- Owner metrics (SPEC-149 part C) ----
+// The Insights card's third tab (mockup 1). The server function owner-metrics saves each night's numbers in
+// owner_metrics_daily (migrations 0076, 0083); owner_metrics_read gives the owner's account the period, the period before it
+// (for the changes), the top lists, the last day of each source and its latest run, and refuses everyone else. A source
+// with no numbers says "Waiting for numbers" calmly (never an error code); charts carry a marker for each owner setting change.
+const OM_KIND_WORDS = { castle_quest: 'Castle quests', quest_started: 'Quests started', mirelo_talk: 'Talks with Mirelo', trade: 'Market trades', world_joined: 'Shared worlds joined', session_start: 'Games opened', world_loaded: 'Worlds loaded', parent_portal: 'Parent portal opened', catapult: 'Catapult throws', map_opened: 'World map opened' };
+const OM_PLAN_WORDS = { supporter_lifetime: 'Supporter Lifetime', supporter_monthly: 'Supporter Monthly', family_monthly: 'Family plan', free: 'Supporter given free' };
+const OM_PH_EVENTS = [['play_now_clicked', 'Play now clicked'], ['get_app_clicked', 'Get the app clicked'], ['parents_signin_started', 'Parents sign-in started'], ['help_search_used', 'Help search used']];
+const omState = { days: 30, from: null, to: null }, omCsv = {};
+let omData = null, omMarks = [];
+const omDay = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
+const omDayList = (f, t) => { const out = []; for (let d = f; d <= t && out.length < 400; d = omDay(d, 1)) out.push(d); return out; };
+const omShort = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const omNum = v => Math.round(v).toLocaleString('en-CA');
+const omKindWord = k => OM_KIND_WORDS[k] || k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+// What the tab shows, from owner_metrics_read's answer. Pure, so the tests can run it (window.ownerMetricsTest).
+function omModel(data, marks = []) {
+  const days = omDayList(data.from, data.to), len = days.length, before = omDay(data.from, -len);
+  const ser = {}, prev = {};
+  for (const r of data.series || []) {
+    const k = r.source + '.' + r.metric;
+    if (r.day >= data.from) { (ser[k] = ser[k] || {})[r.day] = r.value; } else if (r.day >= before) prev[k] = (prev[k] || 0) + r.value;
+  }
+  const values = k => days.map(d => (ser[k] || {})[d] || 0), lastDaySrc = src => (data.last_day || {})[src] || '';
+  const line = (k, src) => days.map(d => d > lastDaySrc(src) ? null : (ser[k] || {})[d] || 0);   // a source's late days are left blank, not drawn as 0
+  const sum = k => values(k).reduce((a, b) => a + b, 0), has = k => !!ser[k];
+  const lastOf = k => { const s = ser[k] || {}; const d = Object.keys(s).sort().pop(); return d ? s[d] : null; };
+  const prevLast = k => { const s = (data.series || []).filter(r => r.source + '.' + r.metric === k && r.day < data.from && r.day >= before).sort((a, b) => a.day < b.day ? -1 : 1).pop(); return s ? s.value : null; };
+  const change = (now, was) => was === null || was === undefined || !was ? null : Math.round((now - was) / was * 100);
+  const tops = {}; for (const r of data.tops || []) (tops[r.source + '.' + r.metric] = tops[r.source + '.' + r.metric] || []).push([r.dimension, r.value]);
+  const top = k => tops[k] || [];
+  const installK = has('play.daily_user_installs') ? 'play.daily_user_installs' : 'play.store_listing_acquisitions';
+  const keys = [
+    { label: 'Website visitors', value: has('posthog.visitors') ? sum('posthog.visitors') : null, change: change(sum('posthog.visitors'), prev['posthog.visitors']) },
+    { label: 'Store visitors', value: has('play.store_listing_visitors') ? sum('play.store_listing_visitors') : null, change: change(sum('play.store_listing_visitors'), prev['play.store_listing_visitors']) },
+    { label: 'Installs', value: has(installK) ? sum(installK) : null, change: change(sum(installK), prev[installK]) },
+    { label: 'Active players (week)', value: lastOf('game.active_players_week'), change: change(lastOf('game.active_players_week') || 0, prevLast('game.active_players_week')) },
+    { label: 'Top feature', word: (top('game.kind_count').find(([k]) => !/^(session_start|world_loaded|music_downloaded|frame_rate|staff_lives|parent_landing|help_centre|economy_session)$/.test(k)) || [])[0], kind: true },
+    { label: 'Top search', word: (top('search.query_clicks')[0] || [])[0] },
+  ];
+  const runs = data.runs || {}, lastDay = data.last_day || {};
+  const status = src => {
+    const r = runs[src];
+    if (r && !r.ok && /not connected yet/.test(r.why || '')) return src === 'search' ? 'Search numbers not connected yet' : 'Not connected yet';
+    return '';
+  };
+  const markIdx = marks.map(m => ({ i: days.indexOf(m.day), label: m.label })).filter(m => m.i >= 0);
+  const block = (src, title, tool, chart, rows, csvRows) => ({ src, title, tool, updated: lastDay[src] || null, status: status(src),
+    waiting: !Object.keys(ser).some(k => k.startsWith(src + '.')) && !rows.length, chart, rows, csv: csvRows });
+  const csvOf = (keysList) => [['Day', ...keysList.map(k => k.split('.')[1])], ...days.map(d => [d, ...keysList.map(k => (ser[k] || {})[d] ?? '')])];
+  const blocks = [
+    block('search', 'Google search', 'Search Console', { kind: 'line', name: 'Clicks', values: line('search.clicks', 'search'), color: '#1f5fa8' },
+      top('search.query_clicks').slice(0, 5).map(([k, v]) => [k, omNum(v) + ' clicks']).concat(top('search.page_clicks').slice(0, 3).map(([k, v]) => ['Page ' + k, omNum(v)])),
+      csvOf(['search.clicks', 'search.impressions', 'search.position']).concat([[], ['Search', 'Clicks'], ...top('search.query_clicks')], [[], ['Page', 'Clicks'], ...top('search.page_clicks')])),
+    block('play', 'Google Play', 'Play Console', { kind: 'bars', name: 'Installs', values: values(installK), color: '#1f7a4c' },
+      [...top('play.source_acquisitions').slice(0, 4).map(([k, v]) => [/dreneric_site/.test(k) ? 'Installs from dreneric.com' : k, omNum(v)]),
+        ...(has('play.store_listing_visitors') ? [['Store listing visitors', omNum(sum('play.store_listing_visitors'))]] : []),
+        ...top('play.country_installs').slice(0, 3).map(([k, v]) => ['Installs in ' + k, omNum(v)])],
+      csvOf(Object.keys(ser).filter(k => k.startsWith('play.'))).concat([[], ['Traffic source', 'Installs'], ...top('play.source_acquisitions')], [[], ['Country', 'Installs'], ...top('play.country_installs')])),
+    block('posthog', 'Website', 'PostHog', { kind: 'line', name: 'Visitors', values: line('posthog.visitors', 'posthog'), color: '#6a3fb5' },
+      [...top('posthog.page_views').slice(0, 3).map(([k, v]) => [k === '/' ? '/ (home)' : k, omNum(v) + ' views']), ...OM_PH_EVENTS.filter(([e]) => has('posthog.' + e)).map(([e, w]) => [w, omNum(sum('posthog.' + e))]),
+        ...top('posthog.referrers').slice(0, 2).map(([k, v]) => ['From ' + k, omNum(v)])],
+      csvOf(['posthog.visitors', 'posthog.pageviews', ...OM_PH_EVENTS.map(([e]) => 'posthog.' + e)]).concat([[], ['Page', 'Views'], ...top('posthog.page_views')], [[], ['Referrer', 'Views'], ...top('posthog.referrers')])),
+    block('game', 'In the game', 'our records', { kind: 'line', name: 'Active players a day', values: line('game.active_players', 'game'), color: '#1f5fa8' },
+      [...top('game.kind_count').slice(0, 5).map(([k, v]) => [omKindWord(k), omNum(v)]), ['New games started', omNum(sum('game.new_games'))], ['Tutoring talks', omNum(sum('game.tutor_talks'))],
+        ...Object.keys(ser).filter(k => k.startsWith('game.plan_')).sort().map(k => [(OM_PLAN_WORDS[k.slice(10)] || k.slice(10).replace(/_/g, ' ')) + ' (families now)', omNum(lastOf(k))])],
+      csvOf(['game.active_players', 'game.active_players_week', 'game.new_games', 'game.tutor_talks', 'game.records']).concat([[], ['Record kind', 'Times'], ...top('game.kind_count')])),
+  ];
+  for (const b of blocks) b.chart.marks = markIdx;
+  return { days, keys, blocks };
+}
+function renderOwnerMetrics(data, marks = omMarks) {
+  omData = data;
+  const m = omModel(data, marks);
+  $('omKeys').innerHTML = m.keys.map(k => `<div class="card"><span>${esc(k.label)}</span>` + (k.word !== undefined || k.kind
+    ? `<b class="w">${k.word ? esc(k.kind ? omKindWord(k.word) : k.word) : 'Waiting for numbers'}</b>`
+    : k.value === null ? '<b class="w">Waiting for numbers</b>' : `<b>${omNum(k.value)}</b>${k.change === null ? '' : `<i class="${k.change < 0 ? 'down' : 'up'}">${k.change > 0 ? '+' : ''}${k.change}%</i>`}`) + '</div>').join('');
+  $('omBlocks').innerHTML = m.blocks.map(b => {
+    omCsv[b.src] = toCsv(b.csv);
+    const head = `<div class="omhead"><b>${esc(b.title)}</b><span class="muted">${esc(b.tool)}${b.updated ? ', last updated ' + esc(omShort(b.updated)) : ''}</span></div>`;
+    if (b.waiting || b.status) return `<div class="card" data-omblock="${b.src}">${head}<div class="omwait">${esc(b.status || 'Waiting for numbers')}</div></div>`;
+    const chart = insSvg(m.days, [{ name: b.chart.name, values: b.chart.values, color: b.chart.color }], { line: b.chart.kind === 'line', h: 170, label: b.title, yTitle: b.chart.name, marks: b.chart.marks });
+    return `<div class="card" data-omblock="${b.src}">${head}${chart}<div class="omlist">${b.rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` +
+      `<div class="row" style="margin-top:6px"><a href="#" data-omcsv="${b.src}">Download CSV</a></div></div>`;
+  }).join('');
+}
+function omRange() {
+  if (omState.days === 'custom' && omState.from && omState.to) return [omState.from, omState.to];
+  const t = new Date(Date.now() - DAY).toISOString().slice(0, 10);
+  return [omDay(t, -(Number(omState.days) - 1)), t];
+}
+async function loadOwnerMetrics() {
+  const [f, t] = omRange();
+  $('omMsg').textContent = 'Loading...';
+  const [r, s1, s2] = await Promise.all([
+    sb.rpc('owner_metrics_read', { p_from: f, p_to: t }),
+    sb.from('site_settings_log').select('key,changed_at').gte('changed_at', f).order('changed_at').limit(200),
+    sb.from('market_settings_log').select('key,changed_at').gte('changed_at', f).order('changed_at').limit(200),
+  ]);
+  if (r.error || !r.data) { $('omMsg').textContent = ''; $('omKeys').innerHTML = ''; $('omBlocks').innerHTML = '<div class="card omwait">Waiting for numbers</div>'; return; }
+  const byDay = {};
+  for (const x of [...(s1.data || []).map(x => ({ ...x, w: SITE_KEYS[x.key] || x.key })), ...(s2.data || []).map(x => ({ ...x, w: 'Game settings' }))]) {
+    const d = String(x.changed_at).slice(0, 10); (byDay[d] = byDay[d] || new Set()).add(x.w);
+  }
+  omMarks = Object.entries(byDay).map(([day, w]) => ({ day, label: w.size === 1 ? [...w][0] + ' changed' : w.size + ' settings changed' }));
+  renderOwnerMetrics(r.data, omMarks);
+  $('omMsg').textContent = '';
+}
+$('insTabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-instab]'); if (!b) return;
+  for (const x of $('insTabs').querySelectorAll('[data-instab]')) x.classList.toggle('on', x === b);
+  $('insTabRecords').classList.toggle('hide', b.dataset.instab !== 'records');
+  $('insTabErrors').classList.toggle('hide', b.dataset.instab !== 'errors');
+  $('insTabMetrics').classList.toggle('hide', b.dataset.instab !== 'metrics');
+  if (b.dataset.instab === 'metrics' && !omData) loadOwnerMetrics();
+});
+$('omRange').addEventListener('click', e => {
+  const b = e.target.closest('[data-omdays]'); if (!b) return;
+  for (const x of $('omRange').querySelectorAll('[data-omdays]')) x.classList.toggle('on', x === b);
+  omState.days = b.dataset.omdays === 'custom' ? 'custom' : Number(b.dataset.omdays);
+  $('omCustom').classList.toggle('hide', omState.days !== 'custom');
+  if (omState.days !== 'custom') loadOwnerMetrics();
+});
+$('omApply').addEventListener('click', () => {
+  const f = $('omFrom').value, t = $('omTo').value;
+  if (!f || !t || f > t) { $('omMsg').textContent = 'Choose a start day before the end day.'; return; }
+  omState.from = f; omState.to = t; loadOwnerMetrics();
+});
+$('omBlocks').addEventListener('click', e => {
+  const c = e.target.closest('[data-omcsv]'); if (!c) return; e.preventDefault();
+  const [f, t] = omRange(), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([omCsv[c.dataset.omcsv] + '\n'], { type: 'text/csv' })); a.download = 'owner-metrics-' + c.dataset.omcsv + '-' + f + '-to-' + t + '.csv';
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+$('omCollect').addEventListener('click', async () => {
+  $('omMsg').textContent = 'Collecting... (up to 2 minutes)';
+  const { data, error } = await sb.functions.invoke('owner-metrics', { body: { action: 'run', days: 1 } });
+  $('omMsg').textContent = error || !data || !data.ok ? 'Not collected now; the nightly run carries on.' : 'Collected.';
+  loadOwnerMetrics();
+});
+window.ownerMetricsTest = { model: omModel, render: (d, marks) => { omData = d; $('dash').classList.remove('hide'); $('insightsBar').classList.remove('hide'); $('insightsCard').classList.remove('hide'); $('insTabs').querySelector('[data-instab="metrics"]').click(); renderOwnerMetrics(d, marks || []); }, csv: () => omCsv };
+// ---- end of owner metrics ----
+
 const CHART_EVENTS = ['2026-12-12'];
 const CHART_NO_MARK = new Set(['jump', 'catapult', 'staff', 'map', 'wanderers']);   // SPEC-140: no wanderer number touches gems   // SPEC-131: the world map's numbers are not economy numbers   // 0.6.190 (SPEC-101), 0.6.195 (SPEC-103), 0.6.243 (SPEC-106): parts that are not economy numbers get no marker
 const CHART_MARK_KEYS = new Set(['staff_chore_gems', 'travel_gems', 'wm_move_gems', 'wm_pack']);   // SPEC-133: the move price and the pack mark it too   // SPEC-132: the travel price marks the economy chart   // 0.6.243 (SPEC-106): an economy number inside an owner-only part: it gets its marker

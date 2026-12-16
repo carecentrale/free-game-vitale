@@ -269,13 +269,17 @@ test('done when 7 and 17: every indexed page has its own title (60 at most) and 
     assert.ok(d && d.length <= DESC_MAX, `${f}: description ${d.length}`);
     assert.ok(!titles.has(t), `${f} has the same title as ${titles.get(t)}`); titles.set(t, f);
     assert.ok(!descs.has(d), `${f} has the same description as ${descs.get(d)}`); descs.set(d, f);
-    assert.doesNotMatch(t + ' ' + d, /minecraft|roblox|fortnite|tutor/i, f);
+    assert.doesNotMatch(t + ' ' + d, /minecraft|roblox|fortnite/i, f);
+    // SPEC-149 part E: the tutor phrases only on the parents page and the help home, while tutoring is on sale (checked 16 Dec 2026)
+    if (!['www/admin.html', 'www/help/index.html'].includes(f)) assert.doesNotMatch(t + ' ' + d, /tutor/i, f);
     assert.doesNotMatch(t + ' ' + d, /\b6 to 1[0-9]\b|aged \d|ages \d|\d+ and (up|over|older)\b/i, f + ': an age range');
   }
   const home = read('www/index.html');
   assert.equal(titleOf(home), 'Adventurers of Drenerics: learn and build, parents in charge');
   assert.equal(descOf(home), 'A learning adventure for kids, teens and their families: build, explore, maths and word quizzes, with grown-ups in full control.');
-  assert.equal(titleOf(read('www/admin.html')), 'For parents: a safe learning game, you stay in charge');
+  assert.equal(titleOf(read('www/admin.html')), "For parents: learning game and tutor, you're in charge");
+  assert.match(descOf(read('www/admin.html')), /AI tutor for kids that parents control/);
+  assert.match(descOf(read('www/help/index.html')), /one-on-one tutor for kids/);
   assert.equal(titleOf(read('www/help/index.html')), 'Help centre: Adventurers of Drenerics');
   assert.equal(titleOf(read('www/teachers.html')), 'For teachers: Adventurers of Drenerics');
   assert.equal(titleOf(read('www/play/index.html')), 'Play Adventurers of Drenerics in your browser');

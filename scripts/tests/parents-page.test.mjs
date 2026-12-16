@@ -29,8 +29,8 @@ test('done when 1: the parts come in the spec\'s order, readable without the pag
   assert.ok(landing.indexOf('<h1') < landing.indexOf('id="signin"') && landing.indexOf('id="signin"') < landing.indexOf('data-lpart="A2"'));
   assert.ok(!/<div id="landing"[^>]*class="[^"]*hide/.test(page));
   assert.match(read('www/parents.css'), /\.signedin #landing\{display:none\}/);
-  assert.match(page, /<title>For parents: a safe learning game, you stay in charge<\/title>/);   // SPEC-102 part D
-  assert.match(page, /<meta name="description" content="Learning through play, in a world built safe\. No open chat, no ads, private worlds\. See, limit and approve from any phone or computer\. Free\.">/);
+  assert.match(page, /<title>For parents: learning game and tutor, you're in charge<\/title>/);   // SPEC-149 part E (was SPEC-102 part D)
+  assert.match(page, /<meta name="description" content="Learning through play in a world built safe, with an AI tutor for kids that parents control\. No open chat, no ads\. See, limit and approve from any device\.">/);
   // the written parts are up to date (node scripts/site-pages.mjs)
   assert.equal(page, S.withParentsBlocks(page));
   assert.equal(read('build/admin.html'), page, 'build/admin.html is the same page');
