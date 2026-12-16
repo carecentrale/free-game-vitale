@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.358">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.359">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -11804,6 +11804,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.359', date: '2026-12-16', kind: 'better', themes: ['world', 'learning'], title: 'A calmer nature book', items: [
+    'The Ringbook and Sky book are tidier: one count, four big pages, and a star button that shows how close your next badge is.',
+    'Things you have not found yet are pale or dark shapes in their place. Some far-sky things belong to other worlds: the Sky book shows them as "+2 in other skies".',
+  ] },
   { v: '0.6.358', date: '2026-12-15', kind: 'better', themes: ['world'], title: 'Flatter worlds', items: [
     'New worlds have fewer mountains and wide flat plains, so there is much more open ground to build and play on. The mountains that are left are just as tall.',
     'Worlds you already have keep their land exactly as it is.',
@@ -28063,7 +28067,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.358';
+const VERSION = '0.6.359';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28763,6 +28767,7 @@ const MARKET_SETTINGS = [
   ['ster_on', 'sterrow', 1, 0, 1], ['ster_finds', 'sterrow', 6, 1, 12], ['ster_zoom', 'sterrow', 4, 2, 8, true],
   ['ster_k_moon', 'sterrow', 1, 0, 1], ['ster_k_bead', 'sterrow', 1, 0, 1], ['ster_k_stillfold', 'sterrow', 1, 0, 1], ['ster_k_morelings', 'sterrow', 1, 0, 1], ['ster_k_double', 'sterrow', 1, 0, 1], ['ster_k_colours', 'sterrow', 1, 0, 1], ['ster_k_holdstill', 'sterrow', 1, 0, 1], ['ster_k_homespark', 'sterrow', 1, 0, 1], ['ster_k_homecomer', 'sterrow', 1, 0, 1], ['ster_k_overtone', 'sterrow', 1, 0, 1], ['ster_k_glint', 'sterrow', 1, 0, 1],
   // SPEC-159: the Sky book card (part 'skybook')
+  ['book_hint', 'books', 3, 0, 99],   // SPEC-171: the Collection books card
   ['sb_photo', 'skybook', 1, 0, 1], ['sb_level', 'skybook', 60, 1, 150], ['sb_b1', 'skybook', 3, 1, 99], ['sb_b2', 'skybook', 8, 1, 99], ['sb_b3', 'skybook', 15, 1, 99], ['sb_b4', 'skybook', 22, 1, 99], ['sb_b5', 'skybook', 31, 1, 99],
   ['sb_on_sun', 'skybook', 1, 0, 1], ['sb_on_borda', 'skybook', 1, 0, 1], ['sb_on_onda', 'skybook', 1, 0, 1], ['sb_on_tinni', 'skybook', 1, 0, 1], ['sb_on_crossing', 'skybook', 1, 0, 1], ['sb_on_bead', 'skybook', 1, 0, 1], ['sb_on_morelings', 'skybook', 1, 0, 1], ['sb_on_homecomer', 'skybook', 1, 0, 1], ['sb_on_homespark', 'skybook', 1, 0, 1], ['sb_on_roads', 'skybook', 1, 0, 1], ['sb_on_holdstill', 'skybook', 1, 0, 1], ['sb_on_firstegg', 'skybook', 1, 0, 1], ['sb_on_skimstone', 'skybook', 1, 0, 1], ['sb_on_longtable', 'skybook', 1, 0, 1], ['sb_on_lanternmast', 'skybook', 1, 0, 1], ['sb_on_umbrella', 'skybook', 1, 0, 1], ['sb_on_deepfoot', 'skybook', 1, 0, 1], ['sb_on_whenkle', 'skybook', 1, 0, 1], ['sb_on_imphat', 'skybook', 1, 0, 1], ['sb_on_bell', 'skybook', 1, 0, 1], ['sb_on_lark', 'skybook', 1, 0, 1], ['sb_on_door', 'skybook', 1, 0, 1], ['sb_on_circlet', 'skybook', 1, 0, 1], ['sb_on_pale', 'skybook', 1, 0, 1], ['sb_on_banded', 'skybook', 1, 0, 1], ['sb_on_harmony', 'skybook', 1, 0, 1], ['sb_on_twostep', 'skybook', 1, 0, 1], ['sb_on_blue', 'skybook', 1, 0, 1], ['sb_on_honey', 'skybook', 1, 0, 1], ['sb_on_sunset', 'skybook', 1, 0, 1], ['sb_on_dawn', 'skybook', 1, 0, 1], ['sb_on_welcome', 'skybook', 1, 0, 1], ['sb_on_daystars', 'skybook', 1, 0, 1],
   ['nc_on_bat', 'night', 1, 0, 1], ['nc_on_owl', 'night', 1, 0, 1], ['nc_on_snowyowl', 'night', 1, 0, 1], ['nc_on_moth', 'night', 1, 0, 1], ['nc_on_fox', 'night', 1, 0, 1], ['nc_on_fennec', 'night', 1, 0, 1], ['nc_on_arcticfox', 'night', 1, 0, 1], ['nc_on_hedgehog', 'night', 1, 0, 1], ['nc_on_cricket', 'night', 1, 0, 1], ['nc_on_treefrog', 'night', 1, 0, 1], ['nc_on_seasparkle', 'night', 1, 0, 1],
@@ -28877,7 +28882,7 @@ function applyMarket(v) {
   setSkyDoSettings({ choreMin: v.sky_chore_gems_min, choreMax: v.sky_chore_gems_max, choreDay: v.sky_chore_gems_day, tapsMin: v.sky_chore_taps_min, tapsMax: v.sky_chore_taps_max,
     spotDay: v.sky_spot_day, spotBadge: v.sky_spot_badge, roundTickets: v.sky_stamp_round_tickets, roundsWeek: v.sky_stamp_rounds_week, parcelChance: v.sky_parcel_chance,
     parcelTickets: v.sky_parcel_tickets_day, parcelMin: v.sky_parcel_gems_min, parcelMax: v.sky_parcel_gems_max, parcelDay: v.sky_parcel_day, songChance: v.sky_song_chance });   // SPEC-147: Sky things to do
-  setStaffSettings(v); setDayNightSettings(v); setNightSkySettings(v); setWorldSkySettings(v); setSterrowSettings(v); setSkyBookSettings(v); setNightCreatureSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
+  setStaffSettings(v); setDayNightSettings(v); setNightSkySettings(v); setWorldSkySettings(v); setSterrowSettings(v); setSkyBookSettings(v); setBookSettings(v); setNightCreatureSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
   setRaftSettings(v);    // 0.6.255 (SPEC-097): the Boat maker card
   setTownSettings(v);    // SPEC-108: the Castle towns card (new worlds only)
   setRoadSettings(v);    // SPEC-150: the Roads card (worlds made or first opened in this version after a change)
@@ -32547,7 +32552,7 @@ function openBirdCard(kind) {
   logOnce('animal_fact', kind + ' ' + (f ? f.id : 'none') + ' band' + birdCard.band);
   return true;
 }
-birdCardEl.addEventListener('click', e => { if (e.target.closest('.bcX')) closeBirdCard(); const tb = e.target.closest('[data-treebook]'); if (tb) { closeBirdCard(); if (openTreeBook) openTreeBook(tb.dataset.treebook === 'bushes' ? 'bushes' : 'trees'); } });
+birdCardEl.addEventListener('click', e => { if (e.target.closest('.bcX')) closeBirdCard(); const tb = e.target.closest('[data-treebook]'); if (tb) { closeBirdCard(); if (openTreeBook) openTreeBook(tb.dataset.treebook === 'bushes' ? 'bushes' : 'trees', +tb.dataset.treeno); } });
 // A tap anywhere else closes the card (a tap on another bird opens that bird's card instead)
 document.addEventListener('pointerdown', e => { if (birdCard && !birdCardEl.contains(e.target) && !(e.target === renderer.domElement && (birdTapAt(e.clientX, e.clientY) || treeTapAt(e.clientX, e.clientY) || snowTapAt(e.clientX, e.clientY)))) closeBirdCard(); }, true);
 // The bird under a tap: any bird drawn now within 25 blocks that nothing hides, with a generous area around it
@@ -32698,7 +32703,7 @@ function openTreeCard(t) {
     '<canvas width="192" height="192"></canvas><div class="bcName">' + esc(name) + '</div>' + frNameHtml(frTreeName(t)) +
     lines.map(l => `<div class="tcLine">${esc(l)}</div>`).join('') +
     (f ? txt('<div class="bcFact">{0}</div><div class="bcFlag">{1}<span>Something wrong?</span></div>', [esc(f.text), aiFlagHtml(f.id)]) : '') +
-    (found && found.book ? `<button class="tcBook" data-treebook="${t.bush ? 'bushes' : 'trees'}">${esc(found.book)}</button>` : '') +
+    (found && found.book ? `<button class="tcBook" data-treebook="${t.bush ? 'bushes' : 'trees'}" data-treeno="${t.kind.no}">${esc(found.book)}</button>` : '') +
     (t.stump ? '' : `<div class="tcCredit">${esc(t.bush ? BUSH_CARD_TEXT.credit : TREE_CARD_TEXT.credit)}</div>`);
   birdCard.picture = t.stump ? stumpPicture(t, birdCardEl.querySelector('canvas')) : t.bush ? bushCardPicture(t, birdCardEl.querySelector('canvas')) : treeCardPicture(t, birdCardEl.querySelector('canvas'));
   birdCardEl.style.display = 'block';
@@ -33618,15 +33623,23 @@ function mfShowSays() {}
 // and a thing counts when its card opens, with or without a connection. Badges and gems come from the badge list
 // (SPEC-070): the tree book's set is 'trees', its thresholds the owner's Trees card (tree_b1 to tree_b4).
 const BOOK_TEXT = {
-  trees: { title: 'The Ringbook: trees I have found', intro: 'Every tree keeps its years. Find each kind, and help the dragons keep them.', open: 'Open my Ringbook', newOne: 'New tree found! {n} of {t}', secret: 'You found a secret tree! {n} of {t}', livesIn: 'Lives in: {home}', all: 'All', found: 'Found', still: 'Still to find', close: 'Close' },
-  bushes: { title: 'The Ringbook: bushes I have found', intro: 'Bushes give birds and small animals food and a place to hide. Find each kind.', open: 'Open my Ringbook', newOne: 'New bush found! {n} of {t}', secret: 'You found a secret bush! {n} of {t}', livesIn: 'Lives in: {home}', all: 'All', found: 'Found', still: 'Still to find', close: 'Close' },
-  sky: { title: 'The Sky book: sky things I have found', intro: 'Tap the sun, a moon, a star picture or a shooting star. Even the sky has rings.', open: 'Open my Sky book', newOne: 'New in your Sky book! {n} of {t}', secret: 'New in your Sky book! {n} of {t}', livesIn: '{home}', all: 'All', found: 'Found', still: 'Still to find', close: 'Close' },   // SPEC-159
-  switchTrees: 'Trees', switchBushes: 'Bushes', switchSky: 'Sky'
+  trees: { title: 'Ringbook', longTitle: 'The Ringbook: trees I have found', intro: 'Every tree keeps its years. Find each kind, and help the dragons keep them.', open: 'Open my Ringbook', newOne: 'New tree found! {n} of {t}', secret: 'You found a secret tree! {n} of {t}', livesIn: 'Lives in: {home}', all: 'All', found: 'Found', still: 'Still to find', close: 'Close' },
+  bushes: { title: 'Ringbook', longTitle: 'The Ringbook: bushes I have found', intro: 'Bushes give birds and small animals food and a place to hide. Find each kind.', open: 'Open my Ringbook', newOne: 'New bush found! {n} of {t}', secret: 'You found a secret bush! {n} of {t}', livesIn: 'Lives in: {home}', all: 'All', found: 'Found', still: 'Still to find', close: 'Close' },
+  sky: { title: 'Sky book', longTitle: 'The Sky book: sky things I have found', intro: 'Tap the sun, a moon, a star picture or a shooting star. Even the sky has rings.', open: 'Open my Sky book', newOne: 'New in your Sky book! {n} of {t}', secret: 'New in your Sky book! {n} of {t}', livesIn: '{home}', all: 'All', found: 'Found', still: 'Still to find', close: 'Close' },   // SPEC-159
+  switchTrees: 'Trees', switchBushes: 'Bushes', switchSky: 'Sky',
+  // SPEC-171: one calm layout for every side
+  progress: '{n} of {t} found', nextStar: 'Next star: {n} more', nextShort: '{n} more', allStars: 'All stars earned!', otherSkies: '+{n} in other skies', pageCount: '{n} of {t}'
 };
+// SPEC-171: the hint shows while a side has fewer finds than this (the owner's Collection books card, book_hint)
+const BOOKSET = { hint: 3 };
+function setBookSettings(v) { const h = Number(v && v.book_hint); BOOKSET.hint = Number.isFinite(h) ? Math.max(0, Math.min(99, Math.round(h))) : 3; }
+// SPEC-171: a page's icon (a later table's new place gets the leaf)
+const BOOK_ICONS = { Forest: '\u{1F333}', Taiga: '\u{1F332}', Grassland: '\u{1F33E}', 'Cold edge': '\u2744\uFE0F', near: '\u2600\uFE0F', pics: '\u2728', far: '\u{1FA90}', night: '\u{1F989}' };
 const BOOKS = {
   trees: { items: () => treeTable || [], id: k => k.no, place: k => k.home, places: () => treeHomes, secret: k => !!k.secret, order: (a, b) => b.full - a.full || a.no - b.no, set: 'trees' },
   bushes: { items: () => bushTable || [], id: k => k.no, place: k => k.homes, places: () => bushHomes, secret: k => !!k.secret, order: (a, b) => b.full - a.full || a.no - b.no, set: 'bushes' },   // 0.6.154
-  sky: { items: () => SB_THINGS.filter(t => SKYBOOK.on[t.id] === 1).concat(NC_BOOK.filter(t => NC.on[t.key] === 1)), id: k => k.no, place: k => SB_TEXT[k.group], places: () => [SB_TEXT.near, SB_TEXT.pics, SB_TEXT.far, SB_TEXT.night], secret: () => false, order: (a, b) => a.no - b.no, set: 'skywatch', sky: true },   // SPEC-159
+  sky: { items: () => SB_THINGS.filter(t => SKYBOOK.on[t.id] === 1).concat(NC_BOOK.filter(t => NC.on[t.key] === 1)), id: k => k.no, place: k => SB_TEXT[k.group], places: () => [SB_TEXT.near, SB_TEXT.pics, SB_TEXT.far, SB_TEXT.night], secret: () => false, order: (a, b) => a.no - b.no, set: 'skywatch', sky: true,   // SPEC-159
+    shows: k => sbFindable(k) && (sbInSky(k, wsKey) || bookFound.sky.has(k.no)), other: k => sbFindable(k) && !sbInSky(k, wsKey) && !bookFound.sky.has(k.no), icon: k => k.group },   // SPEC-171
 };
 const inPlace = (B, k, p) => [].concat(B.place(k)).includes(p);   // a bush can live in several places
 var bookFound = { trees: new Set(), bushes: new Set(), sky: new Set() };   // what this child has found, by book
@@ -33653,50 +33666,80 @@ const bookEl = document.createElement('div');
 bookEl.id = 'bookPanel';
 bookEl.style.cssText = 'position:fixed;inset:4% max(3%,calc(50% - 360px));z-index:28;display:none;flex-direction:column;box-sizing:border-box;padding:12px 14px;border-radius:22px;background:#f6e3c6;border:5px solid #9a6a3c;color:#5a3416;box-shadow:0 6px 0 rgba(60,35,15,.45);font-family:system-ui,sans-serif';
 document.body.append(bookEl);
-const bookView = { b: 'trees', tab: 'All', show: 'all', top: 0 };   // remembered until the game closes
+const bookView = { b: 'trees', tab: null, top: 0 };   // remembered until the game closes (tab null: the side's first page)
 let bookOpen = false;
 const BOOK_ROW_H = 150;
+// SPEC-171: one rule per side for what a page shows and counts, so the pages add up to the total (Trees, Sky)
+const bookShows = (B, k) => !B.shows || B.shows(k);
+const bookPages = B => B.places();
+const bookTab = () => { const P = bookPages(BOOKS[bookView.b]); return P.includes(bookView.tab) ? bookView.tab : P[0]; };
 function bookList() {
-  const B = BOOKS[bookView.b], f = bookFound[bookView.b];
-  return B.items().filter(k => (bookView.tab === 'All' || inPlace(B, k, bookView.tab)) && (bookView.show === 'all' || (bookView.show === 'found') === f.has(B.id(k)))).sort(B.order);
+  const B = BOOKS[bookView.b], tab = bookTab();
+  return B.items().filter(k => inPlace(B, k, tab) && bookShows(B, k)).sort(B.order);
+}
+const bookOthers = (B, page) => B.other ? B.items().filter(k => inPlace(B, k, page) && B.other(k)).length : 0;
+function bookTotal(b) {
+  const B = BOOKS[b], f = bookFound[b];
+  if (B.sky) return sbBookCount();
+  const items = B.items(); return { n: items.filter(k => f.has(B.id(k))).length, t: items.length };
+}
+// The Next star button: how many more for the next level of the side's badge set (SPEC-070), or all earned
+function bookNextStar(b, short) {
+  const set = badgeSetOf(BOOKS[b].set); if (!set) return '';
+  const L = set.levels(), lv = Math.max(badgeLevel(set), badgeState.seen[set.id] || 0);
+  if (lv >= L.length) return BOOK_TEXT.allStars;
+  const n = Math.max(1, L[lv] - set.count());
+  return fillText(short ? BOOK_TEXT.nextShort : BOOK_TEXT.nextStar, { n });
 }
 const bookCols = () => innerWidth < 600 ? 3 : 5;
+const bookFinds = b => { const B = BOOKS[b], f = bookFound[b]; return B.items().filter(k => f.has(B.id(k))).length; };
 function bookHtml() {
-  const b = bookView.b, B = BOOKS[b], T = BOOK_TEXT[b], set = badgeSetOf(B.set), items = B.items(), f = bookFound[b];
-  const tabs = ['All', ...B.places()].map(p => { const all = items.filter(k => p === 'All' || inPlace(B, k, p)); const got = all.filter(k => f.has(B.id(k))).length;
-    return `<span role="button" data-btab="${esc(p)}" style="flex:none;display:inline-flex;align-items:center;min-height:56px;padding:0 14px;border-radius:999px;cursor:pointer;font-weight:800;${p === bookView.tab ? 'background:#2e6fb5;color:#fff' : 'background:#fff6e6;border:2px solid #9a6a3c'}">${txt('{0} ({1} of {2})', [esc(p === 'All' ? T.all : p), got, all.length])}</span>`; }).join('');
-  const shows = [['all', T.all], ['found', T.found], ['still', T.still]].map(([v, w]) => `<span role="button" data-bshow="${v}" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:999px;cursor:pointer;font-weight:700;${v === bookView.show ? 'background:#2e852e;color:#fff' : 'background:#fff6e6;border:2px solid #9a6a3c'}">${esc(w)}</span>`).join('');
-  const lv = Math.max(badgeLevel(set), badgeState.seen[set.id] || 0), L = set.levels();
-  const stars = `<div style="display:flex;gap:6px;justify-content:center">` + L.map((t, i) => `<div style="text-align:center;font-size:13px;font-weight:700;${i < lv ? '' : 'opacity:.45'}"><svg viewBox="0 0 24 24" width="36" height="36">${badgeStar(i < lv).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><div>${esc(badgeName(set, i))}</div></div>`).join('') + '</div>';
-  const next = lv < L.length ? fillText(BADGE_TEXT.progress, { n: set.count(), t: L[lv], what: BADGE_SET_TEXT[set.id].what, name: badgeName(set, lv), gems: badgeGems(set, lv) }) : BADGE_TEXT.all;
-  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:22px;color:#864e1a">${esc(T.title)}</b><span role="button" data-bclose="1" style="display:inline-flex;align-items:center;min-height:56px;padding:0 16px;border-radius:999px;cursor:pointer;background:#fff6e6;border:2px solid #9a6a3c;font-weight:800">${esc(T.close)} &#10005;</span></div>` +
-    `<div style="display:flex;gap:6px;margin:4px 0">` + [['trees', BOOK_TEXT.switchTrees], ...(BOOKS.bushes.items().length ? [['bushes', BOOK_TEXT.switchBushes]] : []), ['sky', BOOK_TEXT.switchSky]].map(([v, w]) => `<span role="button" data-bbook="${v}" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:999px;cursor:pointer;font-weight:800;${v === b ? 'background:#2e6fb5;color:#fff' : 'background:#fff6e6;border:2px solid #9a6a3c'}">${esc(w)}</span>`).join('') + `</div>` +
-    (B.sky ? `<div id="sbCount" style="font-size:16px;font-weight:800;text-align:center;margin:2px 0">${esc(fillText(SB_TEXT.count, sbBookCount()))}</div>` : '') +
-    (T.intro ? `<div style="font-size:15px;margin:2px 0 6px">${esc(T.intro)}</div>` : '') +
-    stars + `<div id="bookNext" style="text-align:center;font-size:15px;margin:2px 0 6px">${esc(next)}</div>` +
-    `<div id="bookTabs" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px">${tabs}</div><div style="display:flex;gap:6px;margin:6px 0">${shows}</div>` +
+  const b = bookView.b, B = BOOKS[b], T = BOOK_TEXT[b], items = B.items(), f = bookFound[b], tab = bookTab(), pages = bookPages(B);
+  const pill = on => on ? 'background:#2e6fb5;color:#fff;border:2px solid #2e6fb5' : 'background:#fff6e6;border:2px solid #9a6a3c';
+  const tabs = pages.map((p, i) => { const all = items.filter(k => inPlace(B, k, p) && bookShows(B, k)); const got = all.filter(k => f.has(B.id(k))).length;
+    const ic = BOOK_ICONS[B.icon ? ['near', 'pics', 'far', 'night'][i] : p] || '\u{1F343}';
+    return `<span role="button" data-btab="${esc(p)}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;min-width:0;padding:4px 4px;border-radius:16px;cursor:pointer;font-weight:800;text-align:center;line-height:1.1;font-size:14px;${pill(p === tab)}"><span style="font-size:20px">${ic}</span><span style="overflow-wrap:anywhere">${esc(p)}</span><span style="font-size:12px;font-weight:700">${esc(fillText(BOOK_TEXT.pageCount, { n: got, t: all.length }))}</span></span>`; }).join('');
+  const tot = bookTotal(b), pct = tot.t ? Math.round(100 * tot.n / tot.t) : 0, star = bookNextStar(b, innerWidth < 600);
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:22px;color:#864e1a">${esc(T.title)}</b><span role="button" data-bclose="1" aria-label="${esc(T.close)}" style="display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:50%;cursor:pointer;background:#fff6e6;border:2px solid #9a6a3c;font-weight:900;font-size:22px">&#10005;</span></div>` +
+    `<div style="display:flex;margin:6px 0;border-radius:999px;overflow:hidden;border:2px solid #9a6a3c">` + [['trees', BOOK_TEXT.switchTrees], ...(BOOKS.bushes.items().length ? [['bushes', BOOK_TEXT.switchBushes]] : []), ['sky', BOOK_TEXT.switchSky]].map(([v, w]) => `<span role="button" data-bbook="${v}" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;cursor:pointer;font-weight:800;${v === b ? 'background:#2e6fb5;color:#fff' : 'background:#fff6e6'}">${esc(w)}</span>`).join('') + `</div>` +
+    `<div id="bookProgress" style="display:flex;align-items:center;gap:10px;margin:2px 0 6px"><div style="flex:1;min-width:0"><div id="bookCount" style="font-size:16px;font-weight:800">${esc(fillText(BOOK_TEXT.progress, tot))}</div><div style="height:8px;border-radius:999px;background:#e4d2b4;margin-top:4px;overflow:hidden"><div style="height:100%;width:${pct}%;background:#3aa83a"></div></div></div>` +
+    `<span role="button" id="bookNext" data-bstarbtn="1" style="flex:none;display:inline-flex;align-items:center;gap:6px;min-height:56px;padding:0 14px;border-radius:999px;cursor:pointer;background:#fff6e6;border:2px solid #9a6a3c;font-weight:800"><svg viewBox="0 0 24 24" width="26" height="26">${badgeStar(true).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>${esc(star)}</span></div>` +
+    (T.intro && bookFinds(b) < BOOKSET.hint ? `<div id="bookHint" style="font-size:15px;margin:0 0 6px">${esc(T.intro)}</div>` : '') +
+    `<div id="bookTabs" style="display:grid;grid-template-columns:repeat(${Math.max(1, Math.min(pages.length, 5))},minmax(0,1fr));gap:6px;margin-bottom:6px">${tabs}</div>` +
     `<div id="bookGrid" style="position:relative;flex:1;overflow-y:auto;min-height:120px"><div id="bookSpace" style="position:relative"></div></div>`;
+}
+// SPEC-171: a dark tile with the dotted outline of a sky thing's kind (no "?", no name)
+function bookSkyShape(k) {
+  const d = 'fill="none" stroke="#c9d6f2" stroke-width="2.5" stroke-dasharray="3 3"';
+  const g = k.kind === 'sun' ? `<circle cx="20" cy="20" r="8" ${d}/>` + [0, 45, 90, 135, 180, 225, 270, 315].map(a => { const r = a * Math.PI / 180; return `<line x1="${(20 + Math.cos(r) * 12).toFixed(1)}" y1="${(20 + Math.sin(r) * 12).toFixed(1)}" x2="${(20 + Math.cos(r) * 17).toFixed(1)}" y2="${(20 + Math.sin(r) * 17).toFixed(1)}" ${d}/>`; }).join('')
+    : k.group === 'near' ? `<circle cx="20" cy="20" r="12" ${d}/>`
+    : k.group === 'pics' ? `<path d="M20 5 L24 16 L35 16 L26 23 L29 34 L20 27 L11 34 L14 23 L5 16 L16 16 Z" ${d}/>`
+    : k.group === 'far' ? `<circle cx="20" cy="20" r="8" ${d}/><ellipse cx="20" cy="20" rx="16" ry="5" ${d}/>`
+    : `<path d="M4 24 C10 10 18 12 20 20 C22 12 30 10 36 24 C30 20 24 22 20 28 C16 22 10 20 4 24 Z" ${d}/>`;
+  return `<div style="width:80px;height:80px;margin:4px auto 0;border-radius:10px;background:#3a3a48;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 40 40" width="60" height="60">${g}</svg></div>`;
 }
 // Only the rows on screen, and one either side, are drawn
 function bookDraw() {
   const grid = bookEl.querySelector('#bookGrid'), space = bookEl.querySelector('#bookSpace');
   if (!grid || !space) return;
-  const list = bookList(), cols = bookCols(), rows = Math.ceil(list.length / cols), B = BOOKS[bookView.b], T = BOOK_TEXT[bookView.b], f = bookFound[bookView.b];
+  const list = bookList(), B = BOOKS[bookView.b], f = bookFound[bookView.b], others = bookOthers(B, bookTab());
+  const cells = others ? list.concat([{ others }]) : list, cols = bookCols(), rows = Math.ceil(cells.length / cols);
   space.style.height = rows * BOOK_ROW_H + 'px';
   const r0 = Math.max(0, Math.floor(grid.scrollTop / BOOK_ROW_H) - 1), r1 = Math.min(rows, Math.ceil((grid.scrollTop + grid.clientHeight) / BOOK_ROW_H) + 1);
-  const w = 100 / cols, cards = [];
+  const w = 100 / cols, cards = [], at = (r, c) => `position:absolute;left:${c * w}%;top:${r * BOOK_ROW_H}px;width:${w}%;height:${BOOK_ROW_H - 6}px;box-sizing:border-box;padding:4px;text-align:center`;
+  const name = k => esc(k.name.charAt(0).toUpperCase() + k.name.slice(1));
   for (let r = r0; r < r1; r++) for (let c = 0; c < cols; c++) {
-    const k = list[r * cols + c]; if (!k) break;
+    const k = cells[r * cols + c]; if (!k) break;
+    if (k.others) { cards.push(`<div class="bookCard bookOther" style="${at(r, c)}"><div style="height:100%;border-radius:14px;border:2px dashed #9a6a3c;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;padding:0 6px">${esc(fillText(BOOK_TEXT.otherSkies, { n: k.others }))}</div></div>`); continue; }
     const got = f.has(B.id(k)), hidden = !got && B.secret(k);
-    if (B.sky) {   // SPEC-159: a sky thing's card
+    if (B.sky) {   // SPEC-159 and SPEC-171: the photo and the name once found; a shape before (no "?", no name, no credit)
       const C = sbBookCard(k);
-      cards.push(`<div class="bookCard" data-bcard="${k.no}" style="position:absolute;left:${c * w}%;top:${r * BOOK_ROW_H}px;width:${w}%;height:${BOOK_ROW_H - 6}px;box-sizing:border-box;padding:4px;text-align:center;${got ? 'cursor:pointer' : ''}"><div style="height:100%;border-radius:14px;background:${got ? '#fff6e6' : '#e9dcc6'};border:2px solid #9a6a3c;overflow:hidden">${C.body}<div style="font-size:13px;font-weight:800;line-height:1.15;padding:0 3px">${esc(C.name)}</div>${C.sub}</div></div>`);
+      cards.push(`<div class="bookCard" data-bcard="${k.no}" style="${at(r, c)};${got ? 'cursor:pointer' : ''}"><div style="height:100%;border-radius:14px;background:${got ? '#fff6e6' : '#e9dcc6'};border:2px solid #9a6a3c;overflow:hidden">${got ? C.body : bookSkyShape(k)}${got ? `<div style="font-size:13px;font-weight:800;line-height:1.15;padding:0 3px">${esc(C.name)}</div>` : ''}</div></div>`);
       continue;
     }
     const body = hidden ? `<div style="font-size:54px;font-weight:900;line-height:80px">?</div>` : `<canvas width="96" height="80" data-bpic="${B.id(k)}" style="width:96px;height:80px;${got ? '' : 'filter:grayscale(1) brightness(1.4);opacity:.5'}"></canvas>`;
-    const sub = hidden ? '' : got ? `<div style="font-size:12px">${esc(unitsTall(k.full, unitsImp(), true))}</div>` : `<div style="font-size:12px">${fillText(T.livesIn, { home: esc([].concat(B.place(k)).join(', ')) })}</div>`;
-    cards.push(`<div class="bookCard" data-bcard="${B.id(k)}" style="position:absolute;left:${c * w}%;top:${r * BOOK_ROW_H}px;width:${w}%;height:${BOOK_ROW_H - 6}px;box-sizing:border-box;padding:4px;text-align:center"><div style="height:100%;border-radius:14px;background:${got ? '#ecd2ac' : '#e4dccd'};border:2px solid #d8b88a;overflow:hidden">` +
-      `${body}<div style="font-size:13px;font-weight:800;line-height:1.15;padding:0 3px">${hidden || got ? esc(k.name.charAt(0).toUpperCase() + k.name.slice(1)) : '?'}</div>${sub}</div></div>`);
+    cards.push(`<div class="bookCard" data-bcard="${B.id(k)}" style="${at(r, c)};${got ? 'cursor:pointer' : ''}"><div style="height:100%;border-radius:14px;background:${got ? '#ecd2ac' : '#e4dccd'};border:2px solid #d8b88a;overflow:hidden">` +
+      `${body}${hidden || got ? `<div style="font-size:13px;font-weight:800;line-height:1.15;padding:0 3px">${name(k)}</div>` : ''}</div></div>`);
   }
   space.innerHTML = cards.join('');
   if (!B.sky) for (const cv of space.querySelectorAll('canvas[data-bpic]')) { const k = B.items().find(x => B.id(x) === +cv.dataset.bpic); if (k) { if (k.bush) bushCardPicture({ ...bushSized(k, 1), autumn: false }, cv); else treeCardPicture({ ...treeSized(k, 'full', 1), autumn: false }, cv); } }
@@ -33717,14 +33760,36 @@ function setBookOpen(on) {
   if (bookOpen) { renderBook(); logOnce('book_open', bookView.b, 600000); }
   sfx(bookOpen ? 'open' : 'close');
 }
-openTreeBook = b => { const next = b === 'bushes' || b === 'sky' ? b : 'trees'; if (next !== bookView.b) { bookView.b = next; bookView.tab = 'All'; bookView.top = 0; } setBookOpen(true); };
+// SPEC-171: from a tree, bush or sky card the book opens on that thing's page; otherwise on the side and page last used
+openTreeBook = (b, no) => {
+  const next = b === 'bushes' || b === 'sky' ? b : 'trees', B = BOOKS[next];
+  if (next !== bookView.b) { bookView.b = next; bookView.tab = null; bookView.top = 0; }
+  const k = Number.isInteger(no) ? B.items().find(x => B.id(x) === no) : null;
+  if (k) { const p = [].concat(B.place(k))[0]; if (p !== bookTab()) { bookView.tab = p; bookView.top = 0; } }
+  setBookOpen(true);
+};
+// SPEC-171: the Next star button: the book closes and the Badges page opens at this side's set
+function bookToBadges() {
+  const id = BOOKS[bookView.b].set;
+  setBookOpen(false); togglePowers(true); powersView = 'badges'; badgeTip = ''; renderPowers();
+  const el = powersEl.querySelector(`[data-bset="${id}"]`); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
+}
 bookEl.addEventListener('click', e => {
   if (e.target.closest('[data-bclose]')) return setBookOpen(false);
-  const bb = e.target.closest('[data-bbook]'); if (bb) { if (bb.dataset.bbook !== bookView.b) { bookView.b = bb.dataset.bbook; bookView.tab = 'All'; bookView.top = 0; logOnce('book_open', bookView.b, 600000); } sfx('tap'); return renderBook(); }
-  const sc = BOOKS[bookView.b].sky && e.target.closest('[data-bcard]'); if (sc) { sfx('tap'); sbBookTap(+sc.dataset.bcard); return; }   // SPEC-159: a found sky thing's card again
+  const bb = e.target.closest('[data-bbook]'); if (bb) { if (bb.dataset.bbook !== bookView.b) { bookView.b = bb.dataset.bbook; bookView.tab = null; bookView.top = 0; logOnce('book_open', bookView.b, 600000); } sfx('tap'); return renderBook(); }
+  if (e.target.closest('[data-bstarbtn]')) { sfx('tap'); return bookToBadges(); }   // SPEC-171
+  const sc = BOOKS[bookView.b].sky && e.target.closest('[data-bcard]'); if (sc) { if (sbFoundSet().has(+sc.dataset.bcard)) sfx('tap'); sbBookTap(+sc.dataset.bcard); return; }   // SPEC-159: a found sky thing's card again
+  const tc = e.target.closest('[data-bcard]'); if (tc) { bookCardTap(+tc.dataset.bcard); return; }   // SPEC-171: a found tree or bush opens its card
   const t = e.target.closest('[data-btab]'); if (t) { bookView.tab = t.dataset.btab; bookView.top = 0; sfx('tap'); return renderBook(); }
-  const s = e.target.closest('[data-bshow]'); if (s) { bookView.show = s.dataset.bshow; bookView.top = 0; sfx('tap'); return renderBook(); }
 });
+// SPEC-171: a found tree or bush in the book opens its card again (a card not found yet does nothing)
+function bookCardTap(no) {
+  const b = bookView.b, B = BOOKS[b], k = B.items().find(x => B.id(x) === no);
+  if (!k || !bookFound[b].has(no)) return false;
+  sfx('tap'); setBookOpen(false); birdCardClosed = -1e9; closeBirdCard(); birdCardClosed = -1e9;
+  const here = { x: Math.floor(px), z: Math.floor(pz), gy: Math.floor(py) - 1 };
+  return openTreeCard(k.bush ? { ...bushSized(k, 1), ...here, autumn: false } : { ...treeSized(k, 'full', 1), ...here, home: k.home });
+}
 addEventListener('resize', () => { if (bookOpen) bookDraw(); });
 // The celebration when a tree badge is reached: the badge, its gems and the new leaf on the leaf hat
 function bookBadgeCard(i) {
@@ -35709,7 +35774,7 @@ function sbOpen(id, pic) {
   el.addEventListener('click', e => {
     if (!tradePanel || tradePanel.sky !== 'skycard') return;
     if (e.target.closest('.qnot')) { closeTrade(); return; }
-    if (e.target.closest('.sbbook')) { closeTrade(); if (openTreeBook) openTreeBook('sky'); }
+    if (e.target.closest('.sbbook')) { const th = sbThing(id); closeTrade(); if (openTreeBook) openTreeBook('sky', th ? th.no : undefined); }
   });
   document.body.appendChild(el);
   sfx('open');
@@ -35764,7 +35829,8 @@ function gameTestSkyBook() {
     close: () => { if (tradePanel && tradePanel.sky === 'skycard') closeTrade(); }, found: () => [...sbFoundSet()], count: () => sbBookCount(), badge: () => sbBadgeCount(sbFoundSet(), sbGlassKinds(), sbBeads()),
     lines: () => ({ on: !!(sbLinesObj && sbLinesObj.visible), pic: sbLinesPic, left: sbLinesT, n: sbLinesObj ? sbLinesObj.geometry.drawRange.count / 2 : 0 }), tick: (dt, ms) => sbLinesTick(dt, ms === undefined ? sharedNow() : ms),
     level: () => sbLevel(), settings: () => JSON.parse(JSON.stringify(SKYBOOK)), set: v => setSkyBookSettings(v), pend: () => sbPend,
-    openBook: () => { if (openTreeBook) openTreeBook('sky'); return { ...bookView }; }, closeBook: () => setBookOpen(false), save: () => saveGame() };
+    openBook: () => { if (openTreeBook) openTreeBook('sky'); return { ...bookView }; }, closeBook: () => setBookOpen(false), save: () => saveGame(),
+    bookSet: v => { setBookSettings(v); if (bookOpen) renderBook(); return { ...BOOKSET }; }, bookOpen: () => bookOpen, powers: () => ({ open: powersOpen, view: powersView }) };   // SPEC-171
 }
 // ---- end of tap the sky in the world ----
 // ---- Night creatures in the world (SPEC-162, EPIC-20) ----

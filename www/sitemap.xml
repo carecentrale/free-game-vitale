@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://dreneric.com/</loc><lastmod>2026-12-10</lastmod></url>
-  <url><loc>https://dreneric.com/release-notes.html</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://dreneric.com/release-notes.html</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://dreneric.com/contact.html</loc><lastmod>2026-12-10</lastmod></url>
   <url><loc>https://dreneric.com/privacy.html</loc><lastmod>2026-12-10</lastmod></url>
   <url><loc>https://dreneric.com/providers.html</loc><lastmod>2026-12-10</lastmod></url>
@@ -109,12 +109,15 @@
   <url><loc>https://dreneric.com/help/sky-facts/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://dreneric.com/help/sterrow-ai/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://dreneric.com/help/hero-size/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://dreneric.com/help/sky-other-skies/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://dreneric.com/help/book-found-buttons/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://dreneric.com/help/book-badge-stars/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://dreneric.com/help/</loc><lastmod>2026-12-10</lastmod></url>
   <url><loc>https://dreneric.com/whats-new/heroes-and-looks/</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://dreneric.com/whats-new/the-world/</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://dreneric.com/whats-new/the-world/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://dreneric.com/whats-new/creatures-and-companions/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://dreneric.com/whats-new/quests-and-dungeons/</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://dreneric.com/whats-new/learning-and-quizzes/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://dreneric.com/whats-new/learning-and-quizzes/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://dreneric.com/whats-new/moving-and-travel/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://dreneric.com/whats-new/gems-market-and-trading/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://dreneric.com/whats-new/playing-together/</loc><lastmod>2026-12-11</lastmod></url>

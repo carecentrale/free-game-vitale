@@ -76,7 +76,7 @@ test('part F: every owner card sits in exactly one section and has an id; nothin
 
 test('part F: every setting group names one of the 8 sections, the same one as the card it is drawn in', () => {
   const ok = SECS.filter(s => s !== 'today' && s !== 'log');
-  assert.equal(MARKET_PARTS.length, 53, 'the 46 groups of the spec, Sky and time (SPEC-156), Sterrow and the Long Glass (SPEC-160), the Sky book (SPEC-159), Night creatures (SPEC-162), Hero size (SPEC-165), Lock-on (SPEC-168) and Roads (SPEC-150) (a new group adds a section here and in OWNER_PART_SEC)');
+  assert.equal(MARKET_PARTS.length, 54, 'the 46 groups of the spec, Sky and time (SPEC-156), Sterrow and the Long Glass (SPEC-160), the Sky book (SPEC-159), Night creatures (SPEC-162), Hero size (SPEC-165), Lock-on (SPEC-168), Roads (SPEC-150) and Collection books (SPEC-171) (a new group adds a section here and in OWNER_PART_SEC)');
   for (const [part, name] of MARKET_PARTS) {
     assert.ok(ok.includes(OWNER_PART_SEC[part]), `the group "${name}" (${part}) has no section: add it to OWNER_PART_SEC`);
     assert.ok(!/owner only/i.test(name), name);

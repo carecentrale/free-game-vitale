@@ -5473,10 +5473,11 @@ test('SPEC-065: a new kind goes into the book once; a secret tree shows only ? a
       B.check(); await wait(400);
       out.gems = G.inv.gem - gems0; out.ledger = B.ledger().filter(l => /Ringbook/.test(l)); out.leaf = Bk.leaf(); out.hat = G.earned.list(); out.card = !!document.getElementById('bookBadge'); out.cardText = out.card ? document.getElementById('bookBadge').textContent : '';
       Bk.open(); out.secretAfter = Bk.cards().find(c => c.no === 1); out.tabs = Bk.tabs(); out.next = Bk.next();
-      // the Taiga tab and Still to find
+      // the Taiga page (SPEC-171: no All tab and no Found / Still to find switch); unfound cards are pale, with no name
+      out.noAll = !document.querySelector('[data-btab="All"]') && !document.querySelector('[data-bshow]');
       document.querySelector('[data-btab="Taiga"]').click(); out.taiga = Bk.list().length;
-      document.querySelector('[data-bshow="still"]').click(); out.still = Bk.cards().every(c => c.grey || /\?/.test(c.text));
-      document.querySelector('[data-btab="All"]').click(); document.querySelector('[data-bshow="all"]').click();
+      out.still = Bk.cards().every(c => (c.grey && !c.text.trim()) || /^\?/.test(c.text.trim()));   // pale with no name, or a secret one: "?" and its name
+      document.querySelector('[data-btab="Forest"]').click();
       out.allList = Bk.list().length; out.drawn = Bk.cards().length;
       const grid = document.getElementById('bookGrid'); grid.scrollTop = 900; grid.dispatchEvent(new Event('scroll')); await wait(100);
       Bk.close(); Bk.open(); out.view = Bk.view(); out.scroll = document.getElementById('bookGrid').scrollTop;
@@ -5493,12 +5494,12 @@ test('SPEC-065: a new kind goes into the book once; a secret tree shows only ? a
     assert.equal(r.gems, 25, 'Leafspotter pays 25 gems once'); assert.deepEqual(r.ledger, ['+25 Badges: Ringbook']);
     assert.equal(r.leaf, 1); assert.ok(r.hat.includes('hat_leaf'), 'the leaf hat is earned'); assert.equal(r.card, true, 'the celebration card');
     assert.match(r.cardText, /New badge: Leafspotter!.*2 kinds! You're a Leafspotter\. A birch leaf for your hat!.*A birch leaf! Birches are often the first trees to grow back\./, 'the Lore Keeper\'s lines (SUP-005)');
-    assert.equal(r.secretAfter.pic, true); assert.match(r.secretAfter.text, /70 m/);
-    assert.deepEqual(r.tabs, ['All (2 of 100)', 'Forest (2 of 69)', 'Taiga (0 of 15)', 'Grassland (0 of 10)', 'Cold edge (0 of 6)']);
-    assert.match(r.next, /2 of 3 kinds of tree\. Next: Barkreader, 75 gems/);
-    assert.equal(r.taiga, 15); assert.equal(r.still, true);
-    assert.equal(r.allList, 100); assert.ok(r.drawn < 100, 'only the cards on screen are drawn: ' + r.drawn);
-    assert.equal(r.view.tab, 'All'); assert.ok(r.scroll > 0, 'the book reopens at the same place');
+    assert.equal(r.secretAfter.pic, true); assert.match(r.secretAfter.text, /Western larch/); assert.doesNotMatch(r.secretAfter.text, /70 m/, 'SPEC-171: no size line on the grid');
+    assert.deepEqual(r.tabs.map(t => t.replace(/^\S+?(?=[A-Z])/u, '')), ['Forest2 of 69', 'Taiga0 of 15', 'Grassland0 of 10', 'Cold edge0 of 6'], 'SPEC-171: four page tabs with an icon and their counts');
+    assert.match(r.next, /Next star: 1 more/, 'SPEC-171: one Next star button');
+    assert.equal(r.noAll, true); assert.equal(r.taiga, 15); assert.equal(r.still, true);
+    assert.equal(r.allList, 69); assert.ok(r.drawn < 69, 'only the cards on screen are drawn: ' + r.drawn);
+    assert.equal(r.view.tab, 'Forest'); assert.ok(r.scroll > 0, 'the book reopens at the same page and place');
     assert.equal(r.leaf2, 2, 'the second badge: an oak leaf');
     assert.deepEqual(JSON.parse(r.save).trees.sort((a, b) => a - b), [1, 10, 36]);
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
@@ -5767,13 +5768,72 @@ test('SPEC-159: a tap on the sky opens its card (line, fact at the level, NASA p
     assert.equal(night.on.on, true); assert.equal(night.on.n > 0, true); assert.equal(night.off.on, false, 'the lines go after 6 seconds');
     // the Sky book: found things, kept in the save
     const book = await page.evaluate(() => { const v = window.gameTest.skyBook.openBook(); const html = document.getElementById('bookPanel').innerHTML; window.gameTest.skyBook.closeBook(); return { v, html, found: window.gameTest.skyBook.found(), count: window.gameTest.skyBook.count() }; });
-    assert.equal(book.v.b, 'sky'); assert.match(book.html, /The Sky book/); assert.match(book.html, /You have found \d+ of \d+ sky things\./);
+    assert.equal(book.v.b, 'sky'); assert.match(book.html, /Sky book/); assert.match(book.html, /\d+ of \d+ found/);
     assert.ok(book.found.length >= 2 && book.count.n >= 2, JSON.stringify(book));
     await page.evaluate(() => { window.gameTest.skyBook.save(); });
     const saved = await page.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!/^kidsgame\.slot\./.test(k)) continue; try { const g = JSON.parse(localStorage.getItem(k)); if (g && g.book && Array.isArray(g.book.sky)) return g.book.sky; } catch (e) {} } return null; });
     assert.ok(saved && saved.length >= 2, 'the finds are in the saved game: ' + JSON.stringify(saved));
     assert.deepEqual(errors, []);
   }, { saves: [localGame()] }));
+
+test('SPEC-171: the calm nature book: one count that adds up, four page tabs, "+N in other skies", no Homecomer, Next star opens Badges, the hint below book_hint finds, phone tabs fit', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(async () => {
+      const G = window.gameTest, S = G.skyBook, out = {}, wait = ms => new Promise(ok => setTimeout(ok, ms));
+      const num = t => (t.match(/(\d+) of (\d+)/) || []).slice(1).map(Number);
+      // two finds on the Sky side: the hint shows (below 3)
+      G.trees.book.load({ trees: [], bushes: [], sky: [1, 2] });
+      S.openBook(); out.hint2 = !!document.getElementById('bookHint');
+      out.total = num(document.getElementById('bookCount').textContent);
+      out.noAll = !document.querySelector('[data-btab="All"]') && !document.querySelector('[data-bshow]');
+      out.pages = [...document.querySelectorAll('[data-btab]')].map(e => num(e.textContent));
+      out.others = 0; out.cards = 0; out.homecomer = false; out.unfoundBare = true;
+      for (const t of [...document.querySelectorAll('[data-btab]')].map(e => e.dataset.btab)) {
+        document.querySelector(`[data-btab="${t}"]`).click(); await wait(50);
+        const grid = document.getElementById('bookGrid');
+        for (let y = 0; y <= grid.scrollHeight; y += 300) { grid.scrollTop = y; grid.dispatchEvent(new Event('scroll')); }
+        const o = document.querySelector('.bookOther'); if (o) out.others += Number((o.textContent.match(/\+(\d+) in other skies/) || [])[1] || 0);
+        if (document.querySelector('.bookCard[data-bcard="8"]')) out.homecomer = true;
+        for (const c of document.querySelectorAll('.bookCard[data-bcard]')) if (!S.found().includes(+c.dataset.bcard) && (/\?/.test(c.textContent) || c.textContent.trim())) out.unfoundBare = false;
+      }
+      out.nasaOnGrid = /Image: NASA/.test(document.getElementById('bookPanel').textContent);
+      out.findable = S.things().filter(t => t.find).length;
+      out.star = document.getElementById('bookNext').textContent;
+      // the hint goes at 3 finds, and comes back when the owner raises book_hint
+      S.closeBook(); G.trees.book.load({ trees: [], bushes: [], sky: [1, 2, 3] }); S.openBook(); out.hint3 = !!document.getElementById('bookHint');
+      S.bookSet({ book_hint: 5 }); out.hint5 = !!document.getElementById('bookHint'); S.bookSet({ book_hint: 3 });
+      // Next star: the book closes and the Badges page opens
+      document.getElementById('bookNext').click(); await wait(50);
+      out.afterStar = { book: S.bookOpen(), ...S.powers() };
+      return out;
+    });
+    assert.equal(r.noAll, true, 'no All tab and no Found / Still to find switch');
+    assert.equal(r.pages.length, 4, 'four page tabs');
+    assert.equal(r.pages.reduce((a, p) => a + p[1], 0), r.total[1], 'the page counts add up to the total: ' + JSON.stringify(r));
+    assert.equal(r.pages.reduce((a, p) => a + p[0], 0), r.total[0]);
+    assert.equal(r.others + r.total[1], r.findable + r.pages[3][1], 'every findable thing is counted once, or folded into one "+N in other skies" card');
+    assert.equal(r.homecomer, false, 'the Homecomer is not shown');
+    assert.equal(r.unfoundBare, true, 'unfound sky cards: a shape, no "?" and no name');
+    assert.equal(r.nasaOnGrid, false, 'no "Image: NASA" on the grid');
+    assert.match(r.star, /Next star: \d+ more|All stars earned!/);
+    assert.equal(r.hint2, true); assert.equal(r.hint3, false); assert.equal(r.hint5, true, 'book_hint 5 brings the hint back');
+    assert.deepEqual(r.afterStar, { book: false, open: true, view: 'badges' });
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [localGame()] }));
+
+test('SPEC-171: on a phone held upright the four tabs fit with no sideways scroll and cards are 3 a row', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => {
+      const S = window.gameTest.skyBook; S.openBook();
+      const tabs = document.getElementById('bookTabs'), cards = [...document.querySelectorAll('.bookCard')];
+      const out = { fit: tabs.scrollWidth <= tabs.clientWidth + 1, n: document.querySelectorAll('[data-btab]').length, w: cards.length ? cards[0].style.width : '', tall: Math.min(...[...document.querySelectorAll('[data-btab]')].map(e => e.getBoundingClientRect().height)) };
+      S.closeBook(); return out;
+    });
+    assert.equal(r.n, 4); assert.equal(r.fit, true, 'no sideways scroll'); assert.match(r.w, /^33\.3/, '3 cards a row'); assert.ok(r.tall >= 56 * 0.75 - 1, 'tabs stay big enough: ' + r.tall);
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [localGame()], device: PHONE_TALL }));
 
 test('SPEC-162: night creatures near the hero only at night (snowy owls by day too), at most 12, never solid, stepping away; tap cards into the Sky book; sleepy monsters wake when hit', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
@@ -6504,8 +6564,8 @@ test('0.6.154: real bushes grow where the old bushes grew in the four Canadian h
     }
     assert.deepEqual(r.lines1, ['This one is about 3 metres tall', 'Full-grown: up to 3 metres tall and 2.5 metres wide', 'Look for: green nuts in leafy husks']);
     assert.equal(r.found, 18, 'every card opened goes into the book once');
-    assert.equal(r.view.b, 'bushes'); assert.deepEqual(r.tabs.slice(0, 1), ['All']); assert.equal(r.tabs.length, 5);
-    assert.match(r.bookText, /The Ringbook: bushes I have found/); assert.match(r.bookText, /Bush finder 1/);
+    assert.equal(r.view.b, 'bushes'); assert.ok(!r.tabs.includes('All'), 'SPEC-171: no All tab'); assert.equal(r.tabs.length, 4);
+    assert.match(r.bookText, /Ringbook/); assert.match(r.bookText, /\d+ of \d+ found/); assert.match(r.bookText, /Next star: \d+ more|All stars earned!/);
     assert.equal(r.switched, true); assert.equal(r.view2.b, 'trees');
     assert.equal(r.stumpWas.kind, 'stump'); assert.match(r.stumpWas.text, /Stump of a red maple/); assert.match(r.stumpWas.text, /A young red maple will grow here again\./); assert.doesNotMatch(r.stumpWas.text, /dragon/i, 'a chopped tree leaves the same stump');
     assert.equal(r.stumpWas.book, ''); assert.equal(r.stumpWas.fact, '');

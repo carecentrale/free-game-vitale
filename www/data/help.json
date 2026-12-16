@@ -1355,6 +1355,36 @@
         "Can my hero still get through small spaces? Yes. Any gap 2 blocks high and 1 block wide fits. A gap 1 block high is too low: dig it one block higher.",
         "Why does the Wizard's hat go into the ceiling? Tall hats and helmets can poke into the block above. They never stop you."
       ]
+    },
+    {
+      "id": "sky-other-skies",
+      "section": "grownups",
+      "title": "Why does my Sky book say \"+2 in other skies\"?",
+      "path": "/help/sky-other-skies/",
+      "changed": "16 December 2026",
+      "text": [
+        "Every world has its own far sky. Those things can only be found from another world. Visit one of your other worlds (or a friend's) at night and tap the sky."
+      ]
+    },
+    {
+      "id": "book-found-buttons",
+      "section": "grownups",
+      "title": "Where did the Found and Still to find buttons go?",
+      "path": "/help/book-found-buttons/",
+      "changed": "16 December 2026",
+      "text": [
+        "The book is simpler now. Things you have not found yet are pale or dark shapes in their place, so you can see at a glance what is missing."
+      ]
+    },
+    {
+      "id": "book-badge-stars",
+      "section": "grownups",
+      "title": "Where are my badge stars?",
+      "path": "/help/book-badge-stars/",
+      "changed": "16 December 2026",
+      "text": [
+        "Tap the star button in the book (it says how many more you need) to open Badges, where all your stars are."
+      ]
     }
   ]
 }
