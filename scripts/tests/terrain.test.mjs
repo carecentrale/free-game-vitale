@@ -19,7 +19,7 @@ if (start < 0 || end < 0) throw new Error('world code markers not found in the g
 // `dirty` now lives inside the world code (0.6.42), so nothing needs to be added in front of it
 const prefix = '';
 const api = `
-;({ WORLD, CENTER, H, T, chunks, edited, initWorld, get, setBlock, groundY, encodeWorld, applyWorld, applyOld, loadShared, getSeed: () => seed, isDirty: () => dirty, clearDirty: () => { dirty = false; } })`;
+;({ WORLD, CENTER, H, T, chunks, edited, initWorld, get, setBlock, groundY, encodeWorld, applyWorld, applyOld, loadShared, LAND_NOW, LAND_KINDS, landKind: () => landKind, WATER_Y, getSeed: () => seed, isDirty: () => dirty, clearDirty: () => { dirty = false; } })`;
 const ctx = vm.createContext({
   txt, Math, Uint8Array, Map, Set, JSON, Number, String,
   atob: s => Buffer.from(s, 'base64').toString('binary'),
@@ -141,7 +141,7 @@ test('a change saved in a shorter world (before the world got taller) is kept', 
 });
 
 test('water fills the low ground, and sand lines the water\'s edge', () => {
-  W.initWorld(4242);
+  W.initWorld(4242, undefined, undefined, undefined, 1);   // land kind 1 (worlds before 0.6.358): these spots were measured on it
   assert.equal(W.get(200052, 8, 199970), W.T.WATER, 'low ground next to the shore is water');
   assert.equal(W.get(200057, 8, 199970), W.T.SAND, 'the shore block at the water\'s edge is sand');
 });
@@ -263,4 +263,49 @@ test('scenery never sits under water, and only some grass gets it', () => {
   }
   const share = decorated / grass;
   assert.ok(share > 0.02 && share < 0.25, 'share of grass with scenery is ' + share.toFixed(3));
+});
+
+// ---- Land kinds (0.6.358, Nick, 16 Dec 2026: "the worlds are very very mountainous, not many flat play areas")
+// Share of dry land, mountain land (above 30) and level ground (5 x 5 within 2 blocks) on 4 seeds, every 16 blocks
+const landShares = lk => {
+  let n = 0, wet = 0, high = 0, level = 0;
+  for (const s of [1, 77, 4242, 9001]) {
+    W.initWorld(s, undefined, undefined, undefined, lk);
+    for (let x = -640; x < 640; x += 16) for (let z = -640; z < 640; z += 16) {
+      n++;
+      const g = W.groundY(W.CENTER + x, W.CENTER + z);
+      if (g < W.WATER_Y - 1) { wet++; continue; }
+      if (g > 30) high++;
+      let lo = g, hi = g;
+      for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) { const q = W.groundY(W.CENTER + x + dx, W.CENTER + z + dz); lo = Math.min(lo, q); hi = Math.max(hi, q); }
+      if (hi - lo <= 2) level++;
+    }
+  }
+  return { wet: wet / n, high: high / n, level: level / (n - wet) };
+};
+test('0.6.358: new worlds are land kind 2 and record it; a world with no land record keeps land kind 1, block for block', () => {
+  assert.equal(W.LAND_NOW, 2);
+  W.initWorld(4242);
+  assert.equal(W.landKind(), 2, 'a new world');
+  const w = W.encodeWorld();
+  assert.equal(w.land, 2, 'the record says its land kind');
+  assert.equal(w.maker, 5, 'and maker 5, so 0.6.356 and 0.6.357 keep the record as it is (update card)');
+  W.applyWorld(JSON.parse(JSON.stringify(w)));
+  assert.equal(W.landKind(), 2, 'read back as kind 2');
+  const old = { ...JSON.parse(JSON.stringify(w)) }; delete old.land; old.maker = 4;
+  W.applyWorld(old);
+  assert.equal(W.landKind(), 1, 'an older world: kind 1');
+  assert.equal(W.encodeWorld().land, undefined, 'and it stays without a land record');
+  // land kind 1 is exactly what it was: these heights were read on 0.6.357
+  const h = []; for (let i = 0; i < 12; i++) h.push(W.groundY(W.CENTER + i * 97 - 500, W.CENTER + i * 61 - 300));
+  W.initWorld(4242, undefined, undefined, undefined, 1);
+  const h1 = []; for (let i = 0; i < 12; i++) h1.push(W.groundY(W.CENTER + i * 97 - 500, W.CENTER + i * 61 - 300));
+  assert.deepEqual(h, h1, 'the same heights through the record and a fresh kind-1 world');
+});
+test('0.6.358: land kind 2 has about half the mountains of kind 1, far more level ground, and lakes about as before', () => {
+  const k1 = landShares(1), k2 = landShares(2);
+  assert.ok(k2.high <= k1.high * 0.6, 'mountain land ' + (k2.high * 100).toFixed(0) + '% (kind 1: ' + (k1.high * 100).toFixed(0) + '%)');
+  assert.ok(k2.high >= 0.05, 'there are still mountains: ' + (k2.high * 100).toFixed(0) + '%');
+  assert.ok(k2.level >= k1.level + 0.15, 'level ground ' + (k2.level * 100).toFixed(0) + '% of dry land (kind 1: ' + (k1.level * 100).toFixed(0) + '%)');
+  assert.ok(k2.wet <= k1.wet + 0.06, 'water ' + (k2.wet * 100).toFixed(0) + '% (kind 1: ' + (k1.wet * 100).toFixed(0) + '%)');
 });

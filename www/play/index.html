@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.357">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.358">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -1336,6 +1336,13 @@ function hillNoise(x, z, s) {    // four layers of noise, 0..1
   for (let o = 0; o < 4; o++) { sum += amp * noise3(x * f, 0.5, z * f, s + o * 17); norm += amp; amp *= 0.5; f *= 2; }
   return sum / norm;
 }
+// Land kinds (0.6.358): which heights a world's land has. 1: every world made before 0.6.358 (about half the land in mountain
+// ranges, bumpy hills everywhere). 2: new worlds: mountain ranges on about a fifth of the land, as tall as before, and wide
+// plains where the hills flatten out. A world records its kind (`land` in its record); a world with no record is kind 1.
+// Never change what a kind makes (it would move the land of every world of that kind): a new look is a new kind.
+const LAND_NOW = 2;
+const LAND_KINDS = { 2: { rangeFrom: 0.62, rangeSpan: 0.18, hills: 9, plains: 0.8, lift: 1, canyon: 15 } };
+let landKind = 1;                  // the land kind of the world being played
 // Land height: rolling hills everywhere, and mountain ranges in some areas with jagged peaks
 const groundY = (x, z) => {
   const hills = hillNoise(x * 0.05, z * 0.05, seed) - 0.5;                 // -0.5..0.5
@@ -1345,6 +1352,13 @@ const groundY = (x, z) => {
   const valley = noise3(x * 0.02, 0.5, z * 0.02, seed + 700);             // 0..1: low valleys and canyons where small
   const nearStart = Math.min(1, Math.hypot(x - CENTER, z - CENTER) / 60);  // no canyons right at the start point
   const canyon = Math.max(0, Math.min(1, (0.45 - valley) / 0.15)) * nearStart; // 0..1 inside a valley or canyon
+  if (landKind >= 2) {   // land kind 2 (Nick, 15 Dec 2026: "very mountainous, not many flat play areas"): fewer, smaller ranges, wide plains
+    const L = LAND_KINDS[2];
+    const m2 = Math.max(0, Math.min(1, (range - L.rangeFrom) / L.rangeSpan));
+    const plain = Math.max(0, Math.min(1, (noise3(x * 0.008, 0.5, z * 0.008, seed + 800) - 0.35) / 0.3));   // 0..1: where the plains are
+    const h2 = SURF + L.lift + hills * L.hills * (1 - L.plains * plain) + m2 * (14 + ridge * 60) - canyon * L.canyon;
+    return Math.max(3, Math.min(H - 8, Math.round(h2)));
+  }
   const h = SURF + hills * 12 + mask * (14 + ridge * 60) - canyon * 18;
   return Math.max(3, Math.min(H - 8, Math.round(h)));
 };
@@ -3093,7 +3107,7 @@ function roadSetClean(r) {
 let roadSet = roadSetClean(null);       // the numbers of the world being played (its record's roadSet)
 let roadSetNext = roadSetClean(null);   // the numbers a world gets when it is made, or first opened in this version (the owner's card)
 try { const t = localStorage.getItem('kidsgame.roads'); if (t) roadSetNext = roadSetClean(JSON.parse(t)); } catch (e) {}   // the owner's Roads card, last seen on this device
-const ROAD_MAKER = 4;                   // the newest road maker this version knows (SPEC-150 part D)
+const ROAD_MAKER = 5;                   // the newest world record this version knows (SPEC-150 part D). 5 (0.6.358): roads as maker 4, and the record can carry a land kind (`land`)
 let roaded4 = new Set();                // changed chunks that already have their maker-4 roads (laid once)
 const gyMemo = new Map();               // ground heights the road planner asked for, kept with the world (groundY is slow)
 const gyAt = (x, z) => { const k = x * 1048576 + z; let v = gyMemo.get(k); if (v === undefined) { v = groundY(x, z); gyMemo.set(k, v); } return v; };
@@ -5316,9 +5330,9 @@ function roadPoint(road, s) {
 // found again when it changes: castle life (sellers, villagers), trading posts, humstones, errands' things, and the arrows.
 var worldN = 0;
 // town (SPEC-108): the castle towns of a new world (the owner's numbers now); a world read from its record passes its own
-function initWorld(s, g = GEN_NOW, gap = castleGapNext, town = townNext) {
+function initWorld(s, g = GEN_NOW, gap = castleGapNext, town = townNext, lk = LAND_NOW) {
   worldN++;
-  seed = s; gen = g; castleGap = gapOk(gap) ? gap : CASTLE_GAP_DEFAULT;
+  seed = s; gen = g; landKind = lk === 2 ? 2 : 1; castleGap = gapOk(gap) ? gap : CASTLE_GAP_DEFAULT;
   townRec = townClean(town);
   maker = ROAD_MAKER; oldCastles = new Set(); roaded = new Set(); roadNet = null; roadMasks.clear(); upgradedNow = false;   // a new world: land-maker 3 castles from the start, and natural roads (SPEC-150)
   roadSet = roadSetClean(roadSetNext); roaded4 = new Set(); gyMemo.clear(); tunnelMasks.clear(); worldTooNew = null; roadsUpgraded = false;
@@ -5340,6 +5354,7 @@ function encodeWorld() {
   const w = gen >= 2 ? { v: 2, seed, gen, castleGap, edits } : { v: 2, seed, edits };
   if (maker >= 3) Object.assign(w, { castleGap, maker: 3, oldCastles: [...oldCastles], roaded: [...edited] });
   if (maker >= 4) Object.assign(w, { maker, roadSet: { ...roadSet }, roaded4: [...edited] });   // SPEC-150: natural roads (an older version still reads maker >= 3)
+  if (landKind >= 2) w.land = landKind;   // 0.6.358: the land kind (its maker 5 makes 0.6.356 and 0.6.357 keep the record as it is)
   if (worldTooNew) return JSON.parse(JSON.stringify(worldTooNew));   // SPEC-150 part D: a world from a newer version is kept exactly as it came
   if (maker >= 3 && townRec) { w.town = townClean(townRec); w.oldCastles.push(townWord(townRec)); }   // SPEC-108: kept by older versions too (see townFrom)
   w.sky = [...edited];   // changed chunks that have their sky islands (0.6.140)
@@ -5355,7 +5370,7 @@ function applyWorld(w) {
   const tooNew = w && Number.isFinite(w.maker) && w.maker > ROAD_MAKER ? JSON.parse(JSON.stringify(w)) : null;
   restoredIds = Array.isArray(w.restored) ? w.restored.filter(Number.isInteger) : [];   // 0.6.91 (SPEC-038)
   // A world with no land-maker record was made before 0.6.76: it keeps land-maker 1, with no new caves or castles
-  initWorld(w.seed, w.gen === 2 ? 2 : 1, w.castleGap, w.maker >= 3 ? townFrom(w) : null);   // towns only in a world that recorded them (SPEC-108)
+  initWorld(w.seed, w.gen === 2 ? 2 : 1, w.castleGap, w.maker >= 3 ? townFrom(w) : null, w.land === 2 ? 2 : 1);   // no land record: kind 1 (0.6.358)   // towns only in a world that recorded them (SPEC-108)
   maker = 0;   // until the record is read (upgradeWorld below)
   for (const [cx, cz, b64] of w.edits) {
     let data = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
@@ -5380,7 +5395,7 @@ const OLD_SIZE = 40;
 function applyOld(b64, s) {
   const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
   if (bytes.length !== OLD_SIZE * H * OLD_SIZE) return false;
-  initWorld(s, 1, undefined, null);
+  initWorld(s, 1, undefined, null, 1);
   maker = 0;
   for (let x = 0; x < OLD_SIZE; x++) for (let z = 0; z < OLD_SIZE; z++) for (let y = 0; y < H; y++) {
     writeBlock(CENTER + x, y, CENTER + z, bytes[(y * OLD_SIZE + z) * OLD_SIZE + x]);
@@ -11789,6 +11804,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.358', date: '2026-12-15', kind: 'better', themes: ['world'], title: 'Flatter worlds', items: [
+    'New worlds have fewer mountains and wide flat plains, so there is much more open ground to build and play on. The mountains that are left are just as tall.',
+    'Worlds you already have keep their land exactly as it is.',
+  ] },
   { v: '0.6.357', date: '2026-12-15', kind: 'better', themes: ['website', 'settings'], title: 'What is new, grouped', items: [
     'What is new on the website is now grouped by week, month and theme, with a picture for each big update and a search box that finds changes as you type.',
     'In Settings, What has changed shows the last 10 versions and a button to see every change on the website.',
@@ -28044,7 +28063,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.357';
+const VERSION = '0.6.358';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28060,7 +28079,7 @@ fetch(SB_URL + '/rest/v1/game_settings?key=eq.castle_gap&select=value', { header
     if (!gapOk(g)) return;
     castleGapNext = g;
     try { localStorage.setItem('kidsgame.castleGap', String(g)); } catch (e) {}
-    if (worldSource === 'new' && paused && !worldId && edited.size === 0 && gen >= 2 && castleGap !== g) initWorld(seed, gen, g);
+    if (worldSource === 'new' && paused && !worldId && edited.size === 0 && gen >= 2 && castleGap !== g) initWorld(seed, gen, g, townNext, landKind);
   })
   .catch(() => {});
 // Quiz badge milestones (0.6.78) moved to the owner's Badges card in 0.6.133 (SPEC-070): market_settings badge_quiz_1 to 5
@@ -28803,7 +28822,7 @@ function setTownSettings(v) {
   const was = townNext ? townWord(townNext) : 'off', now = t ? townWord(t) : 'off';
   townNext = t;
   try { localStorage.setItem('kidsgame.town', t ? JSON.stringify(t) : 'off'); } catch (e) {}
-  if (was !== now && typeof worldSource !== 'undefined' && worldSource === 'new' && paused && !worldId && edited.size === 0 && gen >= 2) initWorld(seed, gen, castleGap, t);
+  if (was !== now && typeof worldSource !== 'undefined' && worldSource === 'new' && paused && !worldId && edited.size === 0 && gen >= 2) initWorld(seed, gen, castleGap, t, landKind);
 }
 // SPEC-150: the owner's Roads card. Kept on this device for the next world made or first opened in this version; a world
 // that is still new (in the start questions, nothing changed, not shared) is made again with it, like the castle towns
@@ -28812,7 +28831,7 @@ function setRoadSettings(v) {
   const was = JSON.stringify(roadSetNext), now = JSON.stringify(r);
   roadSetNext = r;
   try { localStorage.setItem('kidsgame.roads', now); } catch (e) {}
-  if (was !== now && typeof worldSource !== 'undefined' && worldSource === 'new' && paused && !worldId && edited.size === 0 && gen >= 2) initWorld(seed, gen, castleGap, townNext);
+  if (was !== now && typeof worldSource !== 'undefined' && worldSource === 'new' && paused && !worldId && edited.size === 0 && gen >= 2) initWorld(seed, gen, castleGap, townNext, landKind);
 }
 function applyMarket(v) {
   VENDOR_SPREAD = v.vendor_spread;

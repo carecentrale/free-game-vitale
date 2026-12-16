@@ -19,6 +19,8 @@ Layout (phone, tablet, PC), Controls, Saves and sign-in, Parent portal, Android 
 
 | Reported | Area | What was seen | Version | Notes |
 |---|---|---|---|---|
+| 15 Dec 2026 (builder) | World and quests | On some castles a hen's path crosses a cell that is not open floor (seen on 1 of 37 castles on land kind 1 and 5 of 67 on land kind 2, while checking 0.6.358) | 0.6.357 | From the castle plan, not the land; the castle-detail test's fixture castles are fine; not fixed yet |
+| 15 Dec 2026 (builder) | World and quests | On the flatter land of 0.6.358, more roads count as "across open land" for SPEC-150's rules, and some of them bend more than the rules allow (a lane's sway, a main road going round its own castle or town, a few tight bends and one tunnel's headroom on the 4 test seeds) | 0.6.358 | The road maker is unchanged; its rules are still tested on land kind 1, where they were measured; not fixed yet |
 | 11 Dec 2026 (builder) | Dungeons | Coming back up from a dungeon into the world still makes 2 to 5 shader programs inside a frame once (a small hitch) | 0.6.290 | Found while fixing smooth frames below; not fixed yet |
 | 11 Dec 2026 (builder) | Tests | Browser test "SPEC-111: a rock digs 1 block and a cannonball a crater of 4" fails: the cannonball dug 3 blocks | 0.6.312 | Already failing on dev before 0.6.313 (checked with the 0.6.312 game); not fixed yet |
 | 9 Dec 2026 (builder) | Tests | Browser test "SPEC-016 B" fails (digging 5.5 blocks away) | 0.6.228 | Already failing before 0.6.228; reported to Nick, not fixed yet |
@@ -27,6 +29,7 @@ Layout (phone, tablet, PC), Controls, Saves and sign-in, Parent portal, Android 
 
 | Reported | Area | What was seen | Version seen | Cause | Fixed in | Lesson |
 |---|---|---|---|---|---|---|
+| 15 Dec 2026 (Nick) | World and quests | The worlds are very mountainous, with not many flat play areas | 0.6.357 | The land maker put a mountain range over about 46% of the land, and bumpy hills everywhere else (only about 48% of dry land level) | 0.6.358 | Land |
 | 14 Dec 2026 (Nick) | Controls | In the view from behind, turned to look back, the fireball flew forward, not the way he was looking | 0.6.353 | A tap low on the screen lands on the ground between the camera and the hero; the fireball flew from the hero to that point, back toward the camera | 0.6.354 | Fighting |
 | 14 Dec 2026 (Nick) | World and quests | Fireballs went right through the trees | 0.6.353 | Trees are drawn scenery, not blocks; the fireball only checked blocks, monsters and water | 0.6.354 | Fighting |
 | 14 Dec 2026 (Nick) | Sky travel | Aboard an airship it "flickers a lot", and the hero seemed to fall off without jumping when a card or question opened | 0.6.351 | The airships moved after the hero's body and the camera were placed each frame (drawn a frame behind the deck); under a card the hero was carried but the body and camera stood still in the sky | 0.6.353 | Camera |

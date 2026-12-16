@@ -241,7 +241,7 @@ test('records and messages: the catapult record, cat and cath, ct and fb are lis
 // comes from the shared clock, not always spot 0, and a rebuild goes at least CAT_HUT_MOVE metres from the old spot
 test('0.6.202: the practice hut starts at a spot from the shared clock and every rebuild moves it at least 10 m', () => {
   defaults();
-  W.initWorld(4242, 2);
+  W.initWorld(4242, 2, undefined, undefined, 1);   // land kind 1: the share of long moves was measured on it (0.6.358)
   let ranges = 0, moves = 0, far = 0, near = 1e9;
   for (const c of W.castleNetwork().nodes) {
     if (c.kind === 'tower') continue;

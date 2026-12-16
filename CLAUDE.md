@@ -107,6 +107,10 @@ The parent wants Claude to do the build and release work on this PC (Windows lap
 - Castle spacing X is set by the owner in the admin page and kept in the table `game_settings` (migration `docs/migrations/0009_game_settings.sql`): everyone reads, only the owner's account updates.
 - `scripts/tests/caves-castles.test.mjs` walks every cave and castle it checks (walking, one-block jumps, drops of 3 at most): keep it passing when changing caves or castles.
 
+## Land kinds (0.6.358, Nick's choice of 15 Dec 2026)
+- `groundY` depends on the world's land kind (`landKind`): 1 for every world made before 0.6.358 (no `land` in its record), 2 for new worlds (`LAND_NOW`, numbers in `LAND_KINDS`: mountain ranges on about a fifth of the land, as tall as before, and wide plains). Never change what a kind makes: a new look is a new kind. Worlds that already exist keep their kind (Nick: "New worlds flatter, old kept").
+- The record carries `land: 2` and `maker: 5` (`ROAD_MAKER` 5: roads as maker 4), so 0.6.356 and 0.6.357 keep such a record as it is and show the update card. `initWorld(seed, gen, gap, town, land)`. `scripts/tests/terrain.test.mjs` measures the shares of mountains, level ground and water.
+
 ## Land-maker 3: castles, roads and dragons' trees (0.6.81, SPEC-020, SPEC-022, SPEC-023)
 - `gen` keeps meaning the land and caves (1: none, 2: caves). Castles and roads of the new kind are `maker: 3` in the world record (not `gen: 3`, so a device on an older version still reads the same land and never writes the world back as land-maker 1). `GEN_NOW` stays 2.
 - The first time a world opens in 0.6.81 or later, `upgradeWorld` lists the castles touching changed chunks (`oldCastles`: they keep the old look; in a `gen` 1 world they are not built) and lays roads into changed chunks once (`roaded`), only into air, water, grass, dirt, sand or snow. Never change what land-maker 3 makes for a castle, road or tree: make a new `maker` number instead.

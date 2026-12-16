@@ -26,7 +26,7 @@ const allCastles = () => W.castleNetwork().nodes;
 // ---- SPEC-020: castles ----
 test('SPEC-020: every world has all three pure styles and castles that mix them; each castle has its colours and tower shapes', () => {
   for (const seed of [4242, 77, 9001]) {
-    W.initWorld(seed, 2, 300);
+    W.initWorld(seed, 2, 300, undefined, 1);
     const list = allCastles();
     const pure = [0, 0, 0];
     let mixed = 0;
@@ -53,7 +53,7 @@ test('SPEC-020: every world has all three pure styles and castles that mix them;
 test('SPEC-020: two neighbouring castles of the same size differ in at least two of style mix, wall colour, roof colour and tower shape', () => {
   let pairs = 0, ok = 0;
   for (const seed of [4242, 77, 9001]) {
-    W.initWorld(seed, 2, 400);
+    W.initWorld(seed, 2, 400, undefined, 1);
     const net = W.castleNetwork();
     for (const e of net.edges) {
       const [p, q] = [e.from, e.to];
@@ -80,7 +80,7 @@ function census(c) {
 test('SPEC-020: every castle has framed windows on each floor, pointed roofs, a gatehouse with a portcullis, two turrets or more, and a spire', () => {
   const kinds = {};
   for (const [seed, gap] of [[5, 600], [4242, 300], [4242, 800], [77, 800], [9001, 1000]]) {
-    W.initWorld(seed, 2, gap);
+    W.initWorld(seed, 2, gap, undefined, 1);
     for (const c of allCastles()) if (!kinds[c.kind]) kinds[c.kind] = c;
     if (kinds.great && kinds.castle && kinds.tower) break;
   }
@@ -118,7 +118,7 @@ test('SPEC-020: the new blocks are numbered after the old ones, and each one goe
 
 test('SPEC-020: an old world gets the new castles castle by castle; castles the child changed keep the old look, with no step at their edge', () => {
   // a world started with land-maker 2 (between 0.6.76 and 0.6.81): a change in one castle's chunk
-  W.initWorld(77, 2, 500);
+  W.initWorld(77, 2, 500, undefined, 1);
   const list = allCastles().filter(c => c.kind !== 'tower');
   const [A, B] = list;
   const ax = A.sx + 2, az = A.sz + 2;   // inside castle A
@@ -127,7 +127,7 @@ test('SPEC-020: an old world gets the new castles castle by castle; castles the 
   const old = W.encodeWorld();
   delete old.maker; delete old.oldCastles; delete old.roaded;
   // build a block in castle A with land-maker 2, as a child would have before
-  W.initWorld(77, 2, 500);
+  W.initWorld(77, 2, 500, undefined, 1);
   W.applyWorld(old);
   W.setBlock(ax, 40, az, T.STONE);
   const saved = W.encodeWorld();
@@ -140,7 +140,7 @@ test('SPEC-020: an old world gets the new castles castle by castle; castles the 
   assert.equal(W.get(ax, 40, az), T.STONE, 'the child\'s block is still there');
   // the new castle keeps the old one's place, size, floor and slope: the land just outside its footprint is the same
   const rec = W.encodeWorld();
-  assert.equal(rec.maker, 4);   // road maker 4 since SPEC-150
+  assert.equal(rec.maker, 5);   // road maker 4 since SPEC-150, record 5 since the land kinds (0.6.358)
   assert.ok(rec.oldCastles.includes(id(A)));
   const ring = c => { const out = []; for (let x = c.fx0 - 2; x < c.fx1 + 2; x += 3) for (const z of [c.fz0 - 1, c.fz1]) { let y = W.H - 1; while (y > 0 && W.get(x, y, z) === T.AIR) y--; out.push(y); } return out; };
   const nowB = ring(b2);
@@ -174,7 +174,7 @@ test('SPEC-020: a world from before 0.6.76 gets castles, except where the child 
 test('SPEC-023: on 3 seeds and 2 castle spacings, every castle has a road and no group of castles is cut off; 1 to 4 roads each', () => {
   let mains = 0, lanes = 0;
   for (const seed of [4242, 77, 9001]) for (const gap of [300, 600]) {
-    W.initWorld(seed, 2, gap);
+    W.initWorld(seed, 2, gap, undefined, 1);
     const net = W.castleNetwork(), n = net.nodes.length;
     assert.ok(n >= 5, `seed ${seed} gap ${gap}: ${n} castles`);
     const adj = new Map(net.nodes.map(c => [c, []]));
@@ -192,7 +192,7 @@ test('SPEC-023: on 3 seeds and 2 castle spacings, every castle has a road and no
 });
 
 test('SPEC-023: roads curve with the land, climb gently, keep clear of castles and the start, and cross water on bridges', () => {
-  W.initWorld(4242, 2, 400);
+  W.initWorld(4242, 2, 400, undefined, 1);
   const net = W.castleNetwork();
   let bridges = 0, curvy = 0;
   for (const e of net.edges.slice(0, 12)) {
@@ -227,10 +227,10 @@ test('SPEC-023: roads curve with the land, climb gently, keep clear of castles a
 });
 
 test('SPEC-023: two devices make the same roads; roads come to old worlds once, and never replace what the child built', () => {
-  W.initWorld(9001, 2, 500);
+  W.initWorld(9001, 2, 500, undefined, 1);
   const sig = () => W.castleNetwork().edges.slice(0, 5).map(e => { const S = W.roadPlan(e); return e.key + ':' + S.n + ':' + S.h.slice(0, 50).join(); }).join('|');
   const a = sig();
-  W.initWorld(9001, 2, 500);
+  W.initWorld(9001, 2, 500, undefined, 1);
   assert.equal(sig(), a, 'the same roads every time');
   // an old world (no land-maker 3 record) in which the child built a wall of gem blocks across a road's way
   const e = W.castleNetwork().edges[0], S = W.roadPlan(e), i = Math.floor(S.n / 2);
@@ -266,7 +266,7 @@ test('SPEC-023: two devices make the same roads; roads come to old worlds once, 
 
 // ---- SPEC-022: trees eaten by dragons ----
 test('SPEC-022: an eaten tree is a stump that day, a young tree the next, the same tree again after 1 or 2 days; kept with the world', () => {
-  W.initWorld(4242, 2, 500);
+  W.initWorld(4242, 2, 500, undefined, 1);
   // find a tree near the start
   let tree = null;
   for (let x = W.CENTER - 80; x < W.CENTER + 80 && !tree; x++) for (let z = W.CENTER - 80; z < W.CENTER + 80 && !tree; z += 3) {
@@ -303,7 +303,7 @@ test('0.6.82: bridges come in real-world kinds and widths, and the deck is a ful
   const kinds = new Set(), widths = new Set();
   let checked = 0;
   for (const sd of [4242, 77, 9001, 31337]) {
-    W.initWorld(sd, 2, 400);
+    W.initWorld(sd, 2, 400, undefined, 1);
     for (const e of W.castleNetwork().edges) {
       const S = W.roadPlan(e);
       for (const sp of S.spans) {
@@ -345,13 +345,13 @@ test('0.6.82: every far-view castle material is cut at the drawn land, so no out
 });
 
 // ---- SPEC-150 v2: natural roads (road maker 4) ----
-const SEEDS = [4242, 77, 9001, 31337];
+const SEEDS = [4242, 77, 9001, 31337];   // on land kind 1 (worlds before 0.6.358), where these rules were measured
 const deg = r => r * 180 / Math.PI;
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const plans = {};   // seed -> [{ e, S, ms }], made once with the default numbers
 const roadsOf = seed => {
-  if (plans[seed]) { W.initWorld(seed, 2, 400); return plans[seed]; }
-  W.initWorld(seed, 2, 400);
+  if (plans[seed]) { W.initWorld(seed, 2, 400, undefined, 1); return plans[seed]; }
+  W.initWorld(seed, 2, 400, undefined, 1);
   return plans[seed] = W.castleNetwork().edges.map(e => { const t0 = performance.now(); const S = W.roadPlan(e); return { e, S, ms: performance.now() - t0 }; });
 };
 
@@ -468,9 +468,9 @@ test('SPEC-150 done-when 4 and 5: tunnels have headroom, walls, a roof, land ove
 });
 
 test('SPEC-150 done-when 8: a world records road maker 4 and its road numbers; an old world gets the new roads once, keeps every child\'s block, and is never wiped', () => {
-  W.initWorld(9001, 2, 500);
+  W.initWorld(9001, 2, 500, undefined, 1);
   const w = W.encodeWorld();
-  assert.equal(w.maker, 4); assert.equal(W.ROAD_MAKER, 4);
+  assert.equal(w.maker, 5); assert.equal(W.ROAD_MAKER, 5);
   assert.deepEqual(JSON.parse(JSON.stringify(w.roadSet)), JSON.parse(JSON.stringify(W.ROAD_SET_DEF)));
   assert.equal(w.gen, 2, 'the land and caves stay land-maker 2');
   // a maker 3 world with a child's block on a new road's way: opened in this version
@@ -481,9 +481,9 @@ test('SPEC-150 done-when 8: a world records road maker 4 and its road numbers; a
   W.setBlock(x, y, z, T.GEM || T.STONE);
   const kept = W.get(x, y, z);
   const saved = JSON.parse(JSON.stringify(W.encodeWorld()));
-  assert.equal(saved.maker, 4, 'written back as maker 4');
+  assert.equal(saved.maker, 5, 'written back as maker 5 (natural roads, and the land kind of 0.6.358)');
   W.applyWorld({ ...saved, maker: 3, roadSet: undefined, roaded4: undefined });   // as an older device wrote it
-  assert.equal(W.maker(), 4);
+  assert.equal(W.maker(), 5);
   assert.equal(W.get(x, y, z), kept, 'the child\'s block stays');
   const again = JSON.parse(JSON.stringify(W.encodeWorld()));
   assert.ok(again.roaded4.length >= 1, 'changed chunks get the new roads once');
@@ -493,7 +493,7 @@ test('SPEC-150 done-when 8: a world records road maker 4 and its road numbers; a
   W.setRoadNext({ ...W.ROAD_SET_DEF, lampEvery: 14 });
   W.applyWorld(again);
   assert.equal(W.roadSet().lampEvery, 10);
-  W.initWorld(77, 2, 500);
+  W.initWorld(77, 2, 500, undefined, 1);
   assert.equal(W.roadSet().lampEvery, 14);
   assert.equal(W.encodeWorld().roadSet.lampEvery, 14);
   W.setRoadNext(null);
@@ -504,12 +504,12 @@ test('SPEC-150 done-when 8: a world records road maker 4 and its road numbers; a
 });
 
 test('SPEC-150 done-when 9: a world from a newer road maker is never opened or written by this version: the update card shows', () => {
-  W.initWorld(4242, 2, 500);
-  const w = { ...JSON.parse(JSON.stringify(W.encodeWorld())), maker: 5, roadSet: { future: 1 } };
+  W.initWorld(4242, 2, 500, undefined, 1);
+  const w = { ...JSON.parse(JSON.stringify(W.encodeWorld())), maker: W.ROAD_MAKER + 1, roadSet: { future: 1 } };
   W.applyWorld(w);
   assert.ok(W.tooNew(), 'the world is marked too new');
   assert.deepEqual(JSON.parse(JSON.stringify(W.encodeWorld())), w, 'written back exactly as it came');
-  W.initWorld(4242, 2, 500);
+  W.initWorld(4242, 2, 500, undefined, 1);
   assert.equal(W.tooNew(), null);
   assert.match(game, /if \(typeof worldTooNew !== "undefined" && worldTooNew && !upd\.blocked\) \{ logOnce\('roads_newer'[^\n]*updShowNeeded\(\); \}/);
 });

@@ -25,10 +25,10 @@ const plain = v => JSON.parse(JSON.stringify(v));
 const MIN = 60e3;
 const kinds = {};
 for (const s of [1234, 4242, 77]) {
-  W.initWorld(s);
+  W.initWorld(s, undefined, undefined, undefined, 1);   // land kind 1: the fixture castles were picked on it (0.6.358)
   for (const c of W.castlesIn(W.CENTER - 3000, W.CENTER - 3000, W.CENTER + 3000, W.CENTER + 3000)) if (!kinds[c.kind]) kinds[c.kind] = { seed: s, c };
 }
-const castleOf = kind => { const k = kinds[kind]; W.initWorld(k.seed); return W.castlesIn(k.c.sx, k.c.sz, k.c.sx, k.c.sz).find(c => c.kind === kind); };
+const castleOf = kind => { const k = kinds[kind]; W.initWorld(k.seed, undefined, undefined, undefined, 1); return W.castlesIn(k.c.sx, k.c.sz, k.c.sx, k.c.sz).find(c => c.kind === kind); };
 // the castle day of 24 minutes: dawn 0-2, morning 2-8, meal 8-12, afternoon 12-18, feast 18-21, night 21-24
 const AT = { dawn: 1 * MIN, morning: 5 * MIN, meal: 10.5 * MIN, afternoon: 15 * MIN, feast: 19.5 * MIN, night: 22.5 * MIN };
 

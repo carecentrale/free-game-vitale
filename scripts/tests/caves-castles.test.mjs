@@ -50,7 +50,7 @@ test('a new world records land-maker 2, its castle spacing and land-maker 3; a w
   const w = W.encodeWorld();
   assert.equal(w.gen, 2, 'gen stays 2, so an older version of the game reads the same land and caves');
   assert.equal(w.castleGap, 800, 'the spacing read last is recorded in a new world');
-  assert.equal(w.maker, 4);   // road maker 4 since SPEC-150 (castles stay land-maker 3's)
+  assert.equal(w.maker, 5);   // road maker 4 since SPEC-150, record 5 since 0.6.358 (castles stay land-maker 3's)
   assert.equal(w.oldCastles.length, 0, 'a new world has no castle of the old look');
   W.setNext(500);
   // an old save (no record): land-maker 1 land (no new caves), but castles now (owner, 22 Nov 2026), at the standard spacing
@@ -58,7 +58,7 @@ test('a new world records land-maker 2, its castle spacing and land-maker 3; a w
   assert.equal(W.gen(), 1);
   const w1 = W.encodeWorld();
   assert.equal(w1.gen, undefined, 'still read as land-maker 1 by an older version');
-  assert.equal(w1.maker, 4); assert.equal(w1.castleGap, 500);
+  assert.equal(w1.maker, 5); assert.equal(w1.castleGap, 500);
   const caves = mouthsNearStart().length, castles = W.castlesIn(W.CENTER - 600, W.CENTER - 600, W.CENTER + 600, W.CENTER + 600).length;
   assert.equal(caves, 0, 'no cave mouths are planned in an old world');
   assert.ok(castles > 0, 'castles in an old world now');

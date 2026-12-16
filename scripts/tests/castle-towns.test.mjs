@@ -42,7 +42,7 @@ test('the world record keeps the towns, also through a version that does not kno
   assert.ok(cs.length > 0);
   const w = plain(W.encodeWorld());
   assert.deepEqual(w.town, DEF());
-  assert.equal(w.maker, 4, 'maker 4 since natural roads (SPEC-150): the towns are unchanged');
+  assert.equal(w.maker, 5, 'maker 5 since the land kinds (0.6.358; maker 4: natural roads, SPEC-150): the towns are unchanged');
   assert.equal(w.gen, 2, 'the land-maker stays 2');
   assert.ok(w.oldCastles.includes(W.townWord(DEF())), 'the numbers as a word in oldCastles');
   // an older version drops `town` but keeps oldCastles: the word brings the towns back

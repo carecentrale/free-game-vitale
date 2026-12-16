@@ -210,3 +210,9 @@ Read this before building anything new. Each line is a rule learned from a bug t
 ## Roads and scenery (0.6.356, SPEC-150)
 - Anything that asks `roadAt` before its chunk is made sees no road (the road mask is written when the chunk is paved). A cached spot (spires, trees, posts) must be cleared when the roads change (`spireCache` in `upgradeWorld`), and a test that finds scenery from `groundY` alone must make the chunk before it checks it.
 - A new road maker keeps every old one: never change what maker 3 lays; `roadPlan` sends maker 4 worlds to `roadPlan4`, and a record from a newer maker is kept as it came (`worldTooNew`).
+
+## Land (0.6.358, Nick: "very mountainous, not many flat play areas")
+- How the land looks is measured, not guessed: before changing `groundY`, count the share of mountain land, level ground and water over a few seeds (`landShares` in `scripts/tests/terrain.test.mjs`). The old land had a mountain range over 46% of the world.
+- Never change what a land kind makes: a new look is a new kind in `LAND_KINDS` (`LAND_NOW`), recorded as `land` in the world. Old worlds keep their kind, so nothing a child built ends up floating or buried.
+- A new world-record field that an older version would drop on saving goes with a higher `maker` (`ROAD_MAKER`), so versions since 0.6.356 keep the record as it is and show the update card.
+- Tests that check things at fixed spots of a seed (a shore, a road, a castle's hens) pin the land kind they were measured on (`initWorld(seed, gen, gap, town, 1)`).
