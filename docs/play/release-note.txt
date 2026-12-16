@@ -1,2 +1,1 @@
-Fire! Your fireball now sets wild trees alight, and the fire jumps to trees that touch. Rain, snow and water put it out, and the trees grow back the next day.
-Nobody is ever hurt by fire, and it never burns what you build unless your world's owner turns on Fire burns everything. Settings has a new Environment screen with the fire switches, and grown-ups can turn fire off.
+Looking with the mouse from behind your hero, your click now lands just above your hero's head instead of on your hero, and a dashed box shows the block it will dig or build on.

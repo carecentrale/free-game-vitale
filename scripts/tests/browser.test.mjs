@@ -10070,6 +10070,44 @@ test('0.6.342: mouse look: a click locks the mouse, moving turns the head, click
   }, { saves: [localGame()] });
 });
 
+// 16 Dec 2026 (Nick: "i cannot select a block when I am in 3rd person view to dig"): with the mouse locked from behind, a click
+// lands just above the hero's head, never on the hero, and a dashed box shows the block it digs.
+test('mouse look from behind: the click spot is above the hero, a box shows the block, and a click digs it', { skip: !chromium }, async () => {
+  await withGame(async page => {
+    await playing(page);
+    await page.evaluate(() => { gameTest.mouseLook.test(true); gameTest.mouseLook.set(true); gameTest.setView('back'); });
+    const vp = page.viewportSize();
+    await page.mouse.click(vp.width * 0.3, vp.height * 0.45);
+    await page.waitForFunction(() => gameTest.mouseLook.locked, null, { timeout: 3000 });
+    const r = await page.evaluate(() => {
+      const G = window.gameTest, out = {};
+      for (const p of [-0.35, -0.6, -0.9]) {
+        G.setPitch(p); G.stepFrames(Array(20).fill(1 / 60));
+        const s = G.aimSpot(), head = G.heroTopOnScreen(), a = G.ctl.aim(), st = G.ctl.state();
+        out[p] = { spot: [Math.round(s.x), Math.round(s.y)], head: Math.round(head), mid: innerHeight / 2, a, box: st.box };
+      }
+      return out;
+    });
+    for (const [p, o] of Object.entries(r)) {
+      assert.ok(o.spot[1] < o.head, 'the spot is above the hero\'s head at pitch ' + p + ': ' + JSON.stringify(o));
+      assert.ok(Math.abs(o.spot[0] - vp.width / 2) < 2, 'in the middle across');
+    }
+    const near = r['-0.9'];
+    assert.ok(near.a && !near.a.enemy && near.a.dist <= 7 && near.box, 'looking down, the aimed block is in reach and boxed: ' + JSON.stringify(near));
+    // a locked click lands at the spot, and held it digs the boxed block
+    const dig = await page.evaluate(() => { const a = gameTest.ctl.aim(); return a.dig; });
+    await page.mouse.move(20, 30); await page.mouse.down();
+    const at = await page.evaluate(() => gameTest.mouseLook.last), head = await page.evaluate(() => gameTest.heroTopOnScreen());
+    assert.ok(Math.abs(at[0] - near.spot[0]) < 2 && Math.abs(at[1] - near.spot[1]) < 12 && at[1] < head, 'the click lands at the spot, above the head: ' + at + ' ' + near.spot + ' ' + head);
+    const dug = await page.evaluate(async () => { for (let i = 0; i < 200; i++) { const d = gameTest.digging; if (d) return [d.x, d.y, d.z]; await new Promise(r => setTimeout(r, 20)); } return false; });
+    await page.mouse.up();
+    assert.deepEqual(dug, dig, 'holding the click digs the boxed block');
+    // through the eyes the spot is the middle again, at the cross
+    const eyes = await page.evaluate(() => { gameTest.setView('eyes'); return gameTest.aimSpot(); });
+    assert.ok(Math.abs(eyes.y - vp.height / 2) < 2, 'through the eyes: the middle');
+  }, { saves: [localGame()] });
+});
+
 // ---- SPEC-165: the hero is just under 2 blocks tall ----
 test('SPEC-165: the hero is 1.9 tall: through a 2-high, 1-wide gap but not a 1-high one; every outfit\'s head at 1.85, a Dwarf\'s at about 1.67; eyes at 1.75 and the camera behind 0.25 higher; the owner\'s 1.6 / 1.77 / 1.5 bring back the old hero', { skip, timeout: 300000 }, () =>
   withGame(async (page, errors) => {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.360">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.361">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -11835,6 +11835,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.361', date: '2026-12-16', kind: 'fixed', themes: ['settings'], title: 'Digging from behind your hero', items: [
+    'Looking with the mouse from behind your hero, your click now lands just above your hero\'s head instead of on your hero, and a dashed box shows the block it will dig or build on.',
+  ] },
   { v: '0.6.360', date: '2026-12-16', kind: 'new', big: true, themes: ['world', 'grownups'], title: 'Fire!', items: [
     'Fire! Your fireball now sets wild trees alight, and the fire jumps to trees that touch. Rain, snow and water put it out, and the trees grow back the next day.',
     'Nobody is ever hurt by fire, and it never burns what you build unless your world\'s owner turns on Fire burns everything. Settings has a new Environment screen with the fire switches, and grown-ups can turn fire off.',
@@ -15443,9 +15446,22 @@ function setMouseLook(on) {
   if (!mseOn && mseLocked()) mseRelease();
   logEvent('mouse_look', mseOn ? 'on' : 'off');
 }
-// While locked, every click happens in the middle of the screen, where the cross is
-function mseCentre(e) {
+// Where a locked click lands, and where the controller's dot sits (Nick's report of 16 Dec 2026: "i cannot select a block when
+// I am in 3rd person view to dig"). Through the eyes: the middle, at the cross. From behind, the middle of the screen is the
+// hero (and often Vital beside him), so a click there aimed at the ground hidden behind the hero's body: the spot is moved up
+// to just above the hero's head, and a dashed box shows the block a click would dig (ctlAimShow). Never a cross from behind (0.6.343).
+function aimSpot() {
   const r = canvas.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  if (viewMode === 'eyes' || catAt || !avatar.visible || backTilt() > 0) return { x, y };   // looking up from behind: the hero is below the middle
+  const top = new THREE.Vector3(px, py + HH + 0.3, pz).project(camera);
+  if (!(top.z > -1 && top.z < 1)) return { x, y };
+  const ty = r.top + (1 - top.y) / 2 * r.height - AIM_ABOVE;
+  return { x, y: Math.max(r.top + r.height * 0.15, Math.min(y, ty)) };
+}
+const AIM_ABOVE = 18;   // pixels between the top of the hero's head and the spot
+// While locked, every click happens at the aim spot: the cross through the eyes, just above the head from behind
+function mseCentre(e) {
+  const r = canvas.getBoundingClientRect(), { x, y } = aimSpot();
   for (const [k, v] of [['clientX', x], ['clientY', y], ['pageX', x], ['pageY', y], ['offsetX', x - r.left], ['offsetY', y - r.top], ['x', x], ['y', y]]) {
     try { Object.defineProperty(e, k, { value: v, configurable: true }); } catch (er) {}
   }
@@ -19699,7 +19715,7 @@ addEventListener('pointerdown', e => { if (e.isTrusted && ctlRestEl) { ctlWake()
 addEventListener('pointermove', e => { if (e.isTrusted && e.pointerType === 'mouse' && (e.movementX || e.movementY)) ctlLetGo(); });
 addEventListener('keydown', e => { if (e.isTrusted) ctlLetGo(); }, true);
 // A press at the aim dot, as a tap or click there: button 0 digs, fights or talks, button 2 builds
-const ctlMid = () => ({ x: innerWidth / 2, y: innerHeight / 2 });
+const ctlMid = () => aimSpot();   // the middle through the eyes, just above the hero's head from behind (16 Dec 2026)
 function ctlPointer(type, button) {
   const m = ctlMid();
   canvas.dispatchEvent(new PointerEvent(type, { clientX: m.x, clientY: m.y, button, buttons: type === 'pointerdown' ? (button === 2 ? 2 : 1) : 0, pointerId: 7044, pointerType: 'mouse', isPrimary: true, bubbles: true, cancelable: true }));
@@ -19782,16 +19798,20 @@ function ctlPoll(dt) {
   else if (ctlHold && !digging && !fight && !chopping && (ctlHoldT += dt) > 0.25) { ctlDigEnd(); ctlDigStart(); }   // held on: the next block
 }
 // The aim dot (CSS) and a dashed box on the block it points at, within reach
+// With the mouse locked too (16 Dec 2026): from behind there is no cross, so the box is what shows where a click digs.
 function ctlAimShow(dt) {
-  if (!ctlUsed) return;
+  if (!ctlUsed && !mseLocked()) { if (ctlBox && ctlBox.visible) ctlBox.visible = false; return; }
   if ((ctlBoxT -= dt) > 0) return;
   ctlBoxT = 0.1;
+  const m = aimSpot();
+  if (!ctlDotEl) ctlDotEl = document.getElementById('ctlDot');
+  if (ctlDotEl) { const t = Math.round(m.y) + 'px'; if (ctlDotEl.style.top !== t) ctlDotEl.style.top = t; }
   if (!ctlBox) {
     const geo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.03, 1.03, 1.03));
     ctlBox = new THREE.LineSegments(geo, new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.12, gapSize: 0.08, depthTest: false, transparent: true, opacity: 0.9 }));
     ctlBox.computeLineDistances(); ctlBox.renderOrder = 5; ctlBox.visible = false; scene.add(ctlBox);
   }
-  const a = anyPanelOpen() ? null : aim({ clientX: innerWidth / 2, clientY: innerHeight / 2 });
+  const a = anyPanelOpen() ? null : aim({ clientX: m.x, clientY: m.y });
   ctlBox.visible = !!(a && !a.enemy && a.dist <= REACH);
   if (ctlBox.visible) ctlBox.position.set(a.dig[0] + 0.5, a.dig[1] + 0.5, a.dig[2] + 0.5);
 }
@@ -28659,7 +28679,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.360';
+const VERSION = '0.6.361';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -43649,7 +43669,7 @@ window.gameTest = {
   get gen() { return gen; }, get castleGap() { return castleGap; }, towerNearStart, castlesIn, mouthInCell, get caveDim() { return caveDim; }, caveLightTarget,
   outlineCount: () => [...outlines.values()].filter(g => g.visible).length, updateOutlines: () => { outlineT = 0; updateOutlines(0); }, BLOCK_ITEM,
   // The view and the camera (0.6.76)
-  get viewMode() { return viewMode; }, setView, get pitch() { return camPitch; }, setPitch: p => { camPitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, p)); }, PITCH_MAX,
+  get viewMode() { return viewMode; }, setView, aimSpot: () => aimSpot(), heroTopOnScreen: () => { const r = canvas.getBoundingClientRect(), t = new THREE.Vector3(px, py + HH, pz).project(camera); return r.top + (1 - t.y) / 2 * r.height; }, get pitch() { return camPitch; }, setPitch: p => { camPitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, p)); }, PITCH_MAX,
   get avatarShown() { return avatar.visible; }, get handViewShown() { return handView.visible; }, camPos: () => [camera.position.x, camera.position.y, camera.position.z], camClear, camLook: () => { const v = new THREE.Vector3(); camera.getWorldDirection(v); return [v.x, v.y, v.z]; }, camFov: () => camera.fov,
   setPos: (x, y, z) => { px = x; py = y; pz = z; vx = vy = vz = 0; },
   // 0.6.242: another world opening in place (what initWorld counts), and the world each thing near the hero was drawn for
@@ -43664,7 +43684,7 @@ window.gameTest = {
     poll: (dt = 1 / 30) => ctlPoll(dt), set: v => setCtlSettings({ ...marketValues([]), ...v }), get settings() { return { ...CTL }; },
     reset: () => { ctlFake = null; ctlIdx = -1; ctlPrev = []; ctlSaid = false; ctlEver = false; ctlLetGo(); ctlWake(); pad.x = pad.z = 0; pad.J = false; runPad = false; },
     state: () => ({ used: ctlUsed, ever: ctlEver, pad: { ...pad }, runPad, hold: ctlHold, digging: !!digging, resting: !!ctlRestEl, paused, padShown: getComputedStyle(padEl).display !== 'none', dot: getComputedStyle(document.getElementById('ctlDot')).display !== 'none', box: !!(ctlBox && ctlBox.visible), bag: bagOpen, settings: settingsOpen, map: mapOpen, sel, yaw: camYaw, pitch: camPitch, tab: ctlTab, said: ctlSaid, seen: ctlSeen }),
-    aim: () => { ctlBoxT = 0; ctlAimShow(0.1); const a = aim({ clientX: innerWidth / 2, clientY: innerHeight / 2 }); return a && { dig: a.dig, dist: a.dist, enemy: !!a.enemy }; },
+    aim: () => { ctlBoxT = 0; ctlAimShow(0.1); const m = aimSpot(); const a = aim({ clientX: m.x, clientY: m.y }); return a && { dig: a.dig, dist: a.dist, enemy: !!a.enemy }; },
     screen: t => ctlScreen(t), html: () => settingsEl.innerHTML, defaultTab: () => ctlDefaultTab(), keys: () => GAME_KEYS.map(g => ({ act: g.act, keys: [...g.keys] })), cell: (x, y, z) => get(x, y, z) },
   heroSize: { set: v => setHeroSize({ ...marketValues([]), ...v }), get settings() { return { ...HERO_SIZE, HH, EYE, gen: heroSizeGen }; },   // SPEC-165
     scale: l => hero3Scale(l), faces: () => HERO_FACES.map(r => ({ n: r.n, top: r.top })),
