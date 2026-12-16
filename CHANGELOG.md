@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## Website only (game still 0.6.357): website statistics with PostHog US (SPEC-149)
+- **What**: PostHog's EU sign-up sent Nick to US Cloud, so the owner chose PostHog US (decision card, 15 Dec 2026). The privacy page, the providers page (row "PostHog (US)") and `docs/EVENTS.md` now say the United States; both "Last updated" dates are 15 December 2026 (`AGREED.privacy` too). The loader already knew both regions; the owner card's region is set to US.
+- **PostHog project** (set up in Nick's browser): cookieless tracking on, client IP discarded, session replay, surveys, heatmaps, autocapture, console logs and performance capture off, authorised address https://dreneric.com only, time zone Toronto. Free plan with no card: it cannot charge.
+- **Built differently**: SPEC-149 named the EU region.
+- **Tests**: a new test in `scripts/tests/search-and-visits.test.mjs` (region us loads the US hosts, privacy wording).
+- **Checked**: syntax, fast tests. **Not checked**: counts in PostHog after the first visits.
+
 ## 0.6.357: What is new, grouped (SPEC-161 version 3, hand-off of 13 Dec 2026)
 - **What (website)**: the What is new page (`/release-notes.html`) is grouped. By date: this week (open), last week, the two weeks before, then the months of this year, then whole years; By theme: 11 themes. A closed group shows how many versions it holds and its "Most changed" themes; an open group shows 10 versions and "Show 10 more". Filters All, New, Better, Fixed and a search box that marks the words as you type (in the browser only: never sent, logged or counted, PostHog included; the address never changes). "Big new things this month" shows up to 3 cards with pictures. Old links to `#v0.6.x` open their group and mark the version for 4 seconds.
 - **Theme pages**: `/whats-new/<theme>/` (11 pages, written by `scripts/site-pages.mjs`), in the sitemap with their last-changed dates; each one's link preview is its newest picture.

@@ -82,6 +82,14 @@ function fakePosthog(r) {
   r.window.posthog = P; r.added[0].onload(); return P;
 }
 
+test('SPEC-149 (15 Dec 2026, Nick chose PostHog US): region us loads the US hosts, and the privacy pages say the United States', async () => {
+  const r = runLoader({ settings: { counts: true, ga: null, play: false, gsc: [], ph: { key: PH.key, region: 'us' } } }); await r.done; await r.done;
+  assert.equal(r.added[0].src, 'https://us-assets.i.posthog.com/static/array.js');
+  const P = fakePosthog(r); assert.equal(P.cfg.api_host, 'https://us.i.posthog.com'); assert.equal(P.cfg.cookieless_mode, 'always');
+  const pv = fs.readFileSync(new URL('../../www/privacy.html', import.meta.url), 'utf8');
+  assert.ok(pv.includes('counts visits with PostHog, kept in the United States'));
+});
+
 test('SPEC-149 part A: on dreneric.com PostHog (EU) loads cookieless, with no autocapture, recordings, surveys or profiles', async () => {
   const r = runLoader(); await r.done; await r.done;
   assert.deepEqual(r.fetched, ['/api/site-settings'], 'one settings read, from our own site');
@@ -333,7 +341,7 @@ test('done when 13: the privacy page explains how the website counts visits; no 
     'The website uses a visitor code that changes every day only to count visits (support for internal operations). It is never used to build a profile, advertise or contact anyone.'])
     assert.ok(pv.includes(s), s);
   assert.ok(pv.includes('<tr><td>Website statistics</td>'));
-  assert.ok(pr.includes('<tr><td>PostHog (EU)</td><td data-label="Kind">Website statistics</td>')); assert.ok(!pr.includes('<tr><td>Vercel Web Analytics</td>'), 'SPEC-149: Vercel Web Analytics is gone');
+  assert.ok(pr.includes('<tr><td>PostHog (US)</td><td data-label="Kind">Website statistics</td>')); assert.ok(!pr.includes('<tr><td>Vercel Web Analytics</td>'), 'SPEC-149: Vercel Web Analytics is gone');
   assert.ok(pr.includes('<tr data-when-ga hidden><td>Google Analytics (Google)</td>'), 'the Google row only while it is on');
   for (const f of walk('www')) assert.doesNotMatch(read(f), /no third-party analytics/i, f);
   const ev = read('docs/EVENTS.md');
