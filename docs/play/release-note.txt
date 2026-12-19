@@ -1,1 +1,1 @@
-Looking with the mouse from behind your hero, your click now lands just above your hero's head instead of on your hero, and a dashed box shows the block it will dig or build on.
+Names in the Worlds list, on the trading post shelf and in Friends now always show a name the game made. Anything else shows as "A player".

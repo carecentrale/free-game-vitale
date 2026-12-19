@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.361">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.362">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -11835,6 +11835,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.362', date: '2026-12-18', kind: 'fixed', themes: ['together', 'website'], title: 'Safer names and a safer website', items: [
+    'Names in the Worlds list, on the trading post shelf and in Friends now always show a name the game made. Anything else shows as "A player".',
+  ], web: ['The website now tells browsers not to show its pages inside other sites, and not to share more of the page address than needed.'] },
   { v: '0.6.361', date: '2026-12-16', kind: 'fixed', themes: ['settings'], title: 'Digging from behind your hero', items: [
     'Looking with the mouse from behind your hero, your click now lands just above your hero\'s head instead of on your hero, and a dashed box shows the block it will dig or build on.',
   ] },
@@ -28679,7 +28682,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.361';
+const VERSION = '0.6.362';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32532,10 +32535,10 @@ async function postLoad() {
   const P = tradePanel;
   if (!P || !P.post || !tradeGame) return;
   const p = P.m.p;
-  if (P.tab === 'buy' && sharedTrade()) { const { data } = await tradeRpc('trade_shelf', { ...tg(), p_world: worldId, p_post: p.id, p_from: P.from }); P.shelf = Array.isArray(data) ? data : []; }
+  if (P.tab === 'buy' && sharedTrade()) { const { data } = await tradeRpc('trade_shelf', { ...tg(), p_world: worldId, p_post: p.id, p_from: P.from }); P.shelf = safeNames(Array.isArray(data) ? data : [], 'seller_name'); }
   if (P.tab === 'mine') { const { data } = await tradeRpc('trade_mine', tg()); P.mine = Array.isArray(data) ? data : []; }
   if (P.tab === 'chest') { const { data } = await tradeRpc('chest_list', tg()); P.chest = Array.isArray(data) ? data : null; chestWaiting = P.chest ? P.chest.filter(l => l.space === 'waiting').length : chestWaiting; }
-  if (P.tab === 'games') { const { data } = await tradeRpc('trade_family', tg()); P.family = Array.isArray(data) ? data : []; }
+  if (P.tab === 'games') { const { data } = await tradeRpc('trade_family', tg()); P.family = safeNames(Array.isArray(data) ? data : [], 'name'); }
   if (tradePanel === P) renderPost();
 }
 const ERR_WORDS = { already_sold: 'Already sold!', paused: "My scales need checking. Come back a bit later!", giveaway_cap: "That's a lot to give away today. Try again tomorrow.",
@@ -32814,6 +32817,10 @@ const NAME_STARTS = ['Storm', 'Moon', 'Ember', 'Frost', 'Oak', 'Star', 'River', 
 const NAME_ENDS = ['wing', 'paw', 'heart', 'blade', 'song', 'shield', 'leaf', 'fire', 'brook', 'claw', 'spark', 'hollow', 'crest', 'whisper', 'stride', 'light', 'root', 'bloom'];
 const NAME_RX = new RegExp('^(?:(' + titles.join('|') + ') (' + names.join('|') + ') ([1-9][0-9]{0,2})|(' + NAME_STARTS.join('|') + ')(' + NAME_ENDS.join('|') + '))$');
 const safeName = n => typeof n === 'string' && NAME_RX.test(n) ? n : 'A player';
+// Names that come from the server (Worlds list, trading post shelf, family games, Friends) pass the same filter (security
+// review SR-01, 19 Dec 2026): the server keeps any text a device sent as its name, so a changed copy of the game could
+// otherwise put words in front of other children. rows: an array of objects; field: the name field. Returns the rows.
+const safeNames = (rows, field) => { if (Array.isArray(rows)) for (const r of rows) if (r && typeof r === 'object' && field in r) r[field] = r[field] ? safeName(r[field]) : r[field]; return rows; };
 // before, after: Map of presence key -> name. first: the first list after connecting to the world.
 function presenceNotes(before, after, first) {
   const out = [];
@@ -41309,7 +41316,7 @@ async function wtList(force) {
   const { data, error } = wtHooks.rpc ? await wtHooks.rpc('world_list', args) : sb ? await tradeRpc('world_list', args) : { error: { message: 'offline' } };
   // a refused or failed call keeps the last good list (Nick, 9 Dec 2026: the lists vanished, then came back, while swapping
   // worlds: the server's 30 calls a minute per game); "Can't see" only when there is no list yet, and the next call comes soon
-  if (error || !data) { WT.listErr = !WT.list; WT.listAt = Date.now() - secs * 1000 + 5000; } else { WT.listErr = false; WT.list = data; }
+  if (error || !data) { WT.listErr = !WT.list; WT.listAt = Date.now() - secs * 1000 + 5000; } else { WT.listErr = false; WT.list = data; if (data && typeof data === 'object') safeNames(data.worlds, 'hero'); }
   return WT.list;
 }
 setInterval(async () => {
@@ -41640,6 +41647,7 @@ async function frPing(force) {
   if (error && marks) wmShareDirty = true;
   if (error || !data) { FR.err = !FR.data; FR.at = Date.now() - frPollMs() + 5000; return FR.data; }   // keeps the last good list; tries again in 5 s
   FR.err = false; FR.data = data;
+  if (typeof data === 'object') for (const k of ['friends', 'asks', 'invites', 'spots']) safeNames(data[k], 'name');   // SR-01
   // a friend who said yes since the last call: a note in the Activity log
   if (data.on && Array.isArray(data.friends)) {
     const hs = data.friends.map(f => f.h);

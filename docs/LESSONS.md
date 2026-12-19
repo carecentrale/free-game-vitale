@@ -222,3 +222,6 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Before naming a new block's settings or state, grep the game for the name: `FIRE` was already the fireball list, so the new settings are `FIRE_SET`. A clash only shows as "Identifier has already been declared" for the whole module, and the game does not start.
 - A drawn effect in the world (flames, smoke, ash) is made once at start as an instanced mesh with count 1 below the world, so no shader is learnt during play, and its glow takes places in the one light pool (`mfFrame`'s `shine` list), never a new light.
 - An effect that follows from one shared message (a tree lit at a place) can run on every device from the seed and the shared clock instead of the leader sending each step: fewer messages, same result for everyone.
+
+## Names and text from the server (0.6.362, security review SR-01)
+- The server is not a filter: anything a device sends (a game name, a label) can be changed by a modified copy of the game. Every player name shown from a server answer (lists, shelves, friends, invites) goes through `safeName` or `safeNames` at the point the answer arrives, not where it is drawn, so a new screen reading the same data is covered.

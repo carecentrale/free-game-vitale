@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.362: names from the server always filtered, website safety headers (weekly security review, 19 Dec 2026)
+- **Fixed (SR-01, CF-003 game side)**: the server keeps any text a device sends as its game name (length checked only). The Worlds list ("world of ..."), the trading post shelf ("From ..."), family games and Friends (friends, requests, invites, spot invites) showed that name as it came. Every one now goes through `safeNames`, the same filter as shared-world names (`safeName`, `NAME_RX`): anything that is not a game-made name shows as "A player". The database side (refusing such names) waits for Nick's yes.
+- **Website (SR-06, CF-016 part)**: `vercel.json` sends on every page `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and a `Permissions-Policy` (no camera, location, payment or USB; microphone only for this site). No content security policy for scripts yet (next step: serve Three.js and supabase-js from our own site).
+- **Records**: none new (no change to what is collected).
+- **Tests**: new `scripts/tests/security-review.test.mjs` (3).
+- **Checked**: syntax, the fast tests. **Not checked**: Nick has not played it; the headers are read on the live site after release.
+
 ## 0.6.358: flatter worlds (Nick's report of 15 Dec 2026, "very mountainous, not many flat play areas")
 - **Why it was mountainous**: the land maker put a mountain range over about 46% of every world (26% of the land above height 30), and bumpy hills up to 6 blocks everywhere else, so only about 48% of dry land was level (measured on 5 seeds).
 - **What**: new worlds use land kind 2 (`LAND_KINDS`, `LAND_NOW`): ranges start later and cover about a fifth of the land (peaks as tall as before, so tunnels and dragon perches stay), and wide plains (a slow noise map) flatten the hills by up to 80%. Level ground goes from about 48% to about 70% of dry land; lakes and sea from about 17% to about 20% of the land.

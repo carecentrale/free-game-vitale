@@ -29,6 +29,7 @@ Layout (phone, tablet, PC), Controls, Saves and sign-in, Parent portal, Android 
 
 | Reported | Area | What was seen | Version seen | Cause | Fixed in | Lesson |
 |---|---|---|---|---|---|---|
+| 19 Dec 2026 (builder, security review) | Shared worlds | Any text a device sent as its game name could show to other children in the Worlds list, on the trading post shelf and in Friends | 0.6.361 | The server stores the name with a length check only, and those lists showed it without the game's name filter (only shared-world presence used it) | 0.6.362 (game side; database side waits for Nick) | Names and text from the server |
 | 16 Dec 2026 (Nick) | Controls | With Look with the mouse, from behind the hero, a block could not be picked to dig | 0.6.360 | A locked click lands at one spot, the middle of the screen, which from behind is the hero's body; it aimed at ground hidden behind the hero and no cross showed it | 0.6.361 | Camera |
 | 15 Dec 2026 (Nick) | World and quests | The worlds are very mountainous, with not many flat play areas | 0.6.357 | The land maker put a mountain range over about 46% of the land, and bumpy hills everywhere else (only about 48% of dry land level) | 0.6.358 | Land |
 | 14 Dec 2026 (Nick) | Controls | In the view from behind, turned to look back, the fireball flew forward, not the way he was looking | 0.6.353 | A tap low on the screen lands on the ground between the camera and the hero; the fireball flew from the hero to that point, back toward the camera | 0.6.354 | Fighting |
