@@ -1,0 +1,4 @@
+request: quick 20261218T225046 auto 0.6.362
+status: OK: quick, started 2026-12-18 22:50:46, finished 2026-12-18 22:52:58, exit code 0.  Done: build 199 is on the internal track (internal testing only; closed testing is its own send, at most once a day).
+reported: 2026-12-18 22:52:58 (build laptop time)
+game folder commit: 8b83305
