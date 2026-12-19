@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## Database 0084 to 0087: security review fixes (19 Dec 2026, Nick's yes on the card; no new game version)
+- **0084 (SR-01 B, CF-003)**: the database keeps only game-made names (the game's NAME_RX lists, `game_name_ok`); any other name a device sends becomes "A player", and the one odd name already stored was changed.
+- **0085 (SR-08)**: fixed search path on 12 functions; trigger-only functions no longer callable through the public API.
+- **0086 (SR-02, CF-014)**: every owner function and rule reads `owner_email()`, which gives the owner's email only to the confirmed owner account after the second sign-in step (authenticator or the emailed code). Everyone else sees no change. An owner sign-in inside the game app (no second step there) no longer has owner powers.
+- **0087 (SR-04, SR-05)**: limits on writes without sign-in (new worlds 300 an hour and none past 250 MB, new games 40 a day per device and 300 an hour, log rows per minute, reports 300 an hour; reports hide at most 5 AI facts a day). Counts only (`write_rate`), nothing new collected.
+- **Built differently**: no nightly size alarm email (SR-04 said one at 300 MB); the worlds table refuses new worlds past 250 MB instead, and the weekly security review reads the size. Parents' own money and safety changes still use the existing website step (SR-02 second half, next).
+- **Checked**: all four and their rollbacks on a scratch PostgreSQL 16 with stand-ins (owner with and without the second step, another account using the owner's email, a parent, no sign-in; every limit at its number). **Not checked**: Nick has not used the owner tab since.
+
 ## 0.6.362: names from the server always filtered, website safety headers (weekly security review, 19 Dec 2026)
 - **Fixed (SR-01, CF-003 game side)**: the server keeps any text a device sends as its game name (length checked only). The Worlds list ("world of ..."), the trading post shelf ("From ..."), family games and Friends (friends, requests, invites, spot invites) showed that name as it came. Every one now goes through `safeNames`, the same filter as shared-world names (`safeName`, `NAME_RX`): anything that is not a game-made name shows as "A player". The database side (refusing such names) waits for Nick's yes.
 - **Website (SR-06, CF-016 part)**: `vercel.json` sends on every page `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and a `Permissions-Policy` (no camera, location, payment or USB; microphone only for this site). No content security policy for scripts yet (next step: serve Three.js and supabase-js from our own site).

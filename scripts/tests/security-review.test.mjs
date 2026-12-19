@@ -44,3 +44,27 @@ test('SR-06: the website sends safety headers on every page', () => {
   assert.match(H['permissions-policy'], /camera=\(\)/);
   assert.match(H['permissions-policy'], /geolocation=\(\)/);
 });
+
+test('SR-01 B: the database name pattern (migration 0084) is the game\'s own name lists', () => {
+  const grab = k => { const i = game.indexOf('const ' + k + ' = ['); const j = game.indexOf('];', i); return JSON.parse(game.slice(game.indexOf('[', i), j + 1).replace(/'/g, '"')); };
+  const rx = '^((' + grab('titles').join('|') + ') (' + grab('names').join('|') + ') ([1-9][0-9]{0,2})|(' + grab('NAME_STARTS').join('|') + ')(' + grab('NAME_ENDS').join('|') + '))$';
+  const files = fs.readdirSync(path.join(root, 'docs', 'migrations')).filter(f => /^\d{4}_.*\.sql$/.test(f) && !/rollback/.test(f)).sort();
+  const last = files.filter(f => fs.readFileSync(path.join(root, 'docs', 'migrations', f), 'utf8').includes('function public.game_name_ok')).pop();
+  assert.ok(last, 'a migration makes game_name_ok');
+  assert.ok(fs.readFileSync(path.join(root, 'docs', 'migrations', last), 'utf8').includes("'" + rx + "'"), 'the newest game_name_ok uses the game\'s lists: write a new migration when they change');
+});
+
+test('SR-02: owner checks go through owner_email (migration 0086), which asks for the second step', () => {
+  const sql = fs.readFileSync(path.join(root, 'docs', 'migrations', '0086_owner_second_step.sql'), 'utf8');
+  assert.match(sql, /function public\.owner_email\(\)/);
+  assert.match(sql, /'aal2'/);
+  assert.match(sql, /parent_step2_sessions/);
+  assert.match(sql, /email_confirmed_at is not null/);
+  assert.match(sql, /raise exception 'an owner check still reads the sign-in token directly'/);
+});
+
+test('SR-04: open writes have limits (migration 0087)', () => {
+  const sql = fs.readFileSync(path.join(root, 'docs', 'migrations', '0087_open_write_limits.sql'), 'utf8');
+  for (const t of ['worlds', 'trade_games', 'reports', 'game_events', 'game_errors', 'debug_log']) assert.match(sql, new RegExp('before insert on public\\.' + t + ' for each row execute function public\\.write_limit_guard'), t);
+  assert.match(sql, /fact_hold/);
+});
